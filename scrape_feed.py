@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -13,7 +14,7 @@ from pathlib import Path
 
 from scrapers.ats import all_ats_tasks
 from scrapers.finnish_boards import all_board_tasks
-from scrapers.models import JobListing, clean_ws
+from scrapers.models import JobListing, RobotsDisallowed, clean_ws
 
 ROOT = Path(__file__).resolve().parent
 OUT_PATH = ROOT / "data" / "latest_jobs.json"
@@ -36,6 +37,46 @@ def _dedupe(items: list[JobListing]) -> list[dict]:
             seen_pairs.add(pair_key)
         results.append(d)
     return results
+
+
+RESULT_KEYS = (
+    "title",
+    "company",
+    "url",
+    "location",
+    "posted_date",
+    "deadline",
+    "employment_type",
+    "portal",
+    "source",
+    "description_snippet",
+)
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def validate_result(d: dict) -> list[str]:
+    """Return CONTRACT.md §1 violations for one result row (empty list == valid)."""
+    errors: list[str] = []
+    if tuple(d.keys()) != RESULT_KEYS:
+        errors.append(f"keys {sorted(d)} != contract keys")
+    for key in ("title", "url", "portal"):
+        if not isinstance(d.get(key), str) or not d.get(key):
+            errors.append(f"{key} must be a non-empty string")
+    for key in ("company", "location", "employment_type", "description_snippet"):
+        if d.get(key) is not None and not isinstance(d.get(key), str):
+            errors.append(f"{key} must be string or null")
+    for key in ("posted_date", "deadline"):
+        val = d.get(key)
+        if val is not None and not (isinstance(val, str) and _ISO_DATE.match(val)):
+            errors.append(f"{key} must be YYYY-MM-DD or null, got {val!r}")
+    if d.get("source") not in ("cli", "websearch"):
+        errors.append("source must be 'cli' or 'websearch'")
+    if isinstance(d.get("url"), str) and not d["url"].startswith(("https://", "http://")):
+        errors.append("url must be absolute")
+    snippet = d.get("description_snippet")
+    if isinstance(snippet, str) and len(snippet) > 600:
+        errors.append("description_snippet longer than 600 chars")
+    return errors
 
 
 def _atomic_write(path: Path, payload: dict) -> None:
@@ -65,11 +106,19 @@ def main() -> int:
                 all_jobs.extend(listings)
                 health[name] = {"ok": True, "count": len(listings), "error": None}
                 print(f"OK   {name:28s} -> {len(listings):4d} jobs")
+            except RobotsDisallowed as exc:
+                health[name] = {"ok": False, "count": 0, "error": f"RobotsDisallowed: {exc}"}
+                print(f"SKIP {name:28s} -> {exc}")
             except Exception as exc:
                 health[name] = {"ok": False, "count": 0, "error": f"{type(exc).__name__}: {exc}"}
                 print(f"ERR  {name:28s} -> {type(exc).__name__}: {exc}", file=sys.stderr)
 
     deduped = _dedupe(all_jobs)
+    invalid = [(row["url"], errs) for row in deduped if (errs := validate_result(row))]
+    if invalid:
+        for url, errs in invalid[:20]:
+            print(f"INVALID {url}: {'; '.join(errs)}", file=sys.stderr)
+        deduped = [row for row in deduped if not validate_result(row)]
     payload = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "total_results": len(deduped),
@@ -77,9 +126,16 @@ def main() -> int:
         "results": deduped,
     }
     _atomic_write(OUT_PATH, payload)
-    failed = [k for k, v in health.items() if not v["ok"]]
+    skipped = [k for k, v in health.items() if (v["error"] or "").startswith("RobotsDisallowed")]
+    failed = [k for k, v in health.items() if not v["ok"] and k not in skipped]
     zero = [k for k, v in health.items() if v["ok"] and v["count"] == 0]
     print(f"\nSaved {len(deduped)} unique jobs to {OUT_PATH}")
+    print(f"Sources: {len(health)} total, {len(health) - len(failed) - len(skipped)} ok, "
+          f"{len(failed)} failed, {len(skipped)} skipped by robots.txt")
+    if skipped:
+        print(f"Skipped by robots.txt ({len(skipped)}): {', '.join(skipped)}")
+    if invalid:
+        print(f"Dropped {len(invalid)} rows failing CONTRACT.md §1 validation", file=sys.stderr)
     if failed:
         print(f"Failed sources ({len(failed)}): {', '.join(failed)}", file=sys.stderr)
     if zero:

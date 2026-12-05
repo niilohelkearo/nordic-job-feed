@@ -19,6 +19,9 @@ jobs:
       - name: Install dependencies
         run: uv sync
 
+      - name: Offline scraper tests
+        run: uv run pytest tests/test_scrapers.py -q
+
       - name: Run deterministic scrapers
         run: uv run python scrape_feed.py
 

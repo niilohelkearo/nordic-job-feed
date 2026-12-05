@@ -83,6 +83,7 @@ def _fetch_and_guard(key: str, job: dict) -> tuple[str, str]:
 
     with tempfile.TemporaryDirectory(prefix="job_fetch_") as tmpdir:
         html_path = Path(tmpdir) / "page.html"
+        clean_path = Path(tmpdir) / "clean.txt"
         fetch_proc = subprocess.run(
             [sys.executable, str(TOOLS / "fetch_page.py"), job["url"], "--out", str(html_path)],
             capture_output=True,
@@ -94,15 +95,23 @@ def _fetch_and_guard(key: str, job: dict) -> tuple[str, str]:
             return fallback, "unfetched"
 
         guard_proc = subprocess.run(
-            [sys.executable, str(TOOLS / "posting_guard.py"), "--in", str(html_path), "--html", "--json"],
+            [
+                sys.executable,
+                str(TOOLS / "posting_guard.py"),
+                "--in",
+                str(html_path),
+                "--html",
+                "--out",
+                str(clean_path),
+                "--json",
+            ],
             capture_output=True,
             text=True,
             timeout=30,
         )
-        if guard_proc.returncode == 0 and guard_proc.stdout.strip():
-            payload = json.loads(guard_proc.stdout)
-            cleaned = (payload.get("cleaned_text") or payload.get("text") or "").strip()
-            verdict = payload.get("verdict") or "clean"
+        verdict = (guard_proc.stdout.splitlines()[0].strip() if guard_proc.stdout.strip() else "clean")
+        if clean_path.is_file():
+            cleaned = clean_path.read_text(encoding="utf-8").strip()
             if cleaned:
                 cache_file.write_text(cleaned[:12000], encoding="utf-8")
                 return cleaned[:4000], verdict

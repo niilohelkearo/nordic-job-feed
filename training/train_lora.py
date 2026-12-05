@@ -164,7 +164,8 @@ def main(argv: list[str] | None = None) -> int:
         cfg_kwargs["report_to"] = "none"
     elif "WANDB_PROJECT" not in os.environ:
         os.environ["WANDB_PROJECT"] = args.wandb_project
-    cfg_kwargs = {k: v for k, v in cfg_kwargs.items() if k in params}
+    if not any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+        cfg_kwargs = {k: v for k, v in cfg_kwargs.items() if k in params}
 
     class JsonLossLog(TrainerCallback):
         def on_log(self, a, state, control, logs=None, **kw):

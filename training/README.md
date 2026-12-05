@@ -95,10 +95,10 @@ python training/teacher_label_vllm.py label --corpus corpus_merged.jsonl --profi
 python training/teacher_label_vllm.py split --in run1/labeled.jsonl --out-dir run1/
 
 # Student LoRA: 1× H100 …
-python training/train_lora.py --train run1/train.jsonl --val run1/val.jsonl --out run1/lora-7b
+python training/train_lora.py --train run1/train.jsonl --val run1/val.jsonl --out run1/lora-7b --strip-meta
 # … or 2× H100
 accelerate launch --num_processes 2 --mixed_precision bf16 training/train_lora.py \
-  --train run1/train.jsonl --val run1/val.jsonl --out run1/lora-7b
+  --train run1/train.jsonl --val run1/val.jsonl --out run1/lora-7b --strip-meta
 
 # Benchmark: base vs distilled vs teacher reference on the doc_id holdout
 python training/eval_benchmark.py generate --holdout run1/eval_holdout.jsonl --model Qwen/Qwen2.5-7B-Instruct --out run1/pred_base.jsonl

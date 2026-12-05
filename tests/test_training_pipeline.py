@@ -522,3 +522,14 @@ def test_subcommand_help_exits_zero(args):
     r = subprocess.run([sys.executable, str(ROOT / "training" / f"{args[0]}.py"), args[1], "--help"],
                        capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
+
+
+def test_extract_json_object_strips_think_and_leading_braces():
+    good = {k: v for k, v in CONTRACT_EXAMPLE.items() if k not in ("key", "guard")}
+    payload = json.dumps(good)
+    raw_think = f"<think>Check {{technical: 50}} first.</think>\n{payload}"
+    assert pf.extract_json_object(raw_think) == good
+    assert eb.parse_prediction({"raw": raw_think}) == good
+    raw_prose = f"Note {{draft}} before JSON:\n{payload}\nDone."
+    assert pf.extract_json_object(raw_prose) == good
+    assert eb.parse_prediction({"raw": raw_prose}) == good

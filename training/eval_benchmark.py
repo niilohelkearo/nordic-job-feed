@@ -366,7 +366,8 @@ def cmd_generate(args) -> int:
         model.eval()
         texts = []
         for msgs in prompts:
-            ids = tok.apply_chat_template(msgs, add_generation_prompt=True, return_tensors="pt").to(model.device)
+            enc = tok.apply_chat_template(msgs, add_generation_prompt=True, return_tensors="pt")
+            ids = enc["input_ids"].to(model.device) if hasattr(enc, "keys") else enc.to(model.device)
             with torch.no_grad():
                 gen = model.generate(ids, max_new_tokens=args.max_tokens, do_sample=False)
             texts.append(tok.decode(gen[0][ids.shape[1]:], skip_special_tokens=True))

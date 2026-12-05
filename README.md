@@ -22,6 +22,7 @@ Zero-cloud-token overnight Finnish & Nordic job discovery, **Verda H100 → Appl
 ## Repository Map
 - **[`ARCHITECTURE.md`](ARCHITECTURE.md)** & **[`CONTRACT.md`](CONTRACT.md)** — End-to-end architecture, privacy boundary, and JSON contracts.
 - **[`prompts/`](prompts/README.md)** — Disjoint multi-agent build prompts (`01`–`06`).
+- **[`training/`](training/README.md)** — Sharded Boat corpus collector (`collect_corpus.py`, `clean_corpus.py`) + Verda H100 70B→7B/4B LoRA distillation, zero-leakage holdout benchmark, and 4-bit Apple MLX export.
 - **[`local_runner/`](local_runner/README.md)** — Apple M4 morning runner, LinkedIn Job Alert IMAP parser, pre-filter, MLX scorer, Telegram digest, and `launchd` plist.
 - **[`calibration/`](calibration/README.md)** — Interactive dual-meter rating CLI, evaluator, and private local M4 LoRA trainer.
 - **[`weekend_sweep/`](weekend_sweep/README.md)** — Configurable `firecrawl search` sweep (`queries.json`, `--dry-run`).

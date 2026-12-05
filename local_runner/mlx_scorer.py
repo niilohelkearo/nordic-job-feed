@@ -41,10 +41,25 @@ Return ONLY a single valid JSON object with exact keys:
 
 
 def extract_json_object(raw: str) -> dict:
-    m = re.search(r"\{.*\}", raw, re.DOTALL)
+    cleaned = re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL)
+    m = re.search(r"\{.*\}", cleaned, re.DOTALL)
     if not m:
         raise ValueError(f"Model did not return JSON object: {raw[:200]}")
-    return json.loads(m.group(0))
+    try:
+        obj = json.loads(m.group(0))
+        if isinstance(obj, dict):
+            return obj
+    except json.JSONDecodeError:
+        pass
+    decoder = json.JSONDecoder()
+    for match in re.finditer(r"\{", cleaned):
+        try:
+            obj, _ = decoder.raw_decode(cleaned[match.start():])
+            if isinstance(obj, dict):
+                return obj
+        except json.JSONDecodeError:
+            continue
+    raise ValueError(f"Model did not return valid JSON object: {raw[:200]}")
 
 
 def _clamp_int(val: object, default: int = 50) -> int:

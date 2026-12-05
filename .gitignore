@@ -18,6 +18,12 @@ corpus*.jsonl
 train*.jsonl
 val*.jsonl
 eval*.jsonl
+shards/
+run*/
+labeled*.jsonl
+profiles*.jsonl
+merged*/
+*mlx*bit*/
 
 # Local weekend Firecrawl sweep output (regenerated on demand)
 data/weekend_jobs.json

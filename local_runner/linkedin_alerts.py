@@ -161,6 +161,35 @@ def _extract_message_body(msg: Message) -> str:
     return "\n".join(html_parts) if html_parts else "\n".join(text_parts)
 
 
+def resolve_canonical_urls(alerts: list[dict], feed_jobs: list[dict]) -> list[dict]:
+    """Upgrade LinkedIn alert URLs to direct employer ATS/board URLs when (company, title) matches."""
+    index: dict[tuple[str, str], dict] = {}
+    for fj in feed_jobs:
+        comp = _clean_ws(fj.get("company") or "").lower()
+        title = _clean_ws(fj.get("title") or "").lower()
+        if comp and title and "linkedin.com" not in (fj.get("url") or ""):
+            index[(comp, title)] = fj
+
+    resolved: list[dict] = []
+    for a in alerts:
+        comp = _clean_ws(a.get("company") or "").lower()
+        title = _clean_ws(a.get("title") or "").lower()
+        match = index.get((comp, title))
+        if match:
+            resolved.append(
+                {
+                    **a,
+                    "url": match["url"],
+                    "portal": match.get("portal") or a.get("portal"),
+                    "deadline": match.get("deadline") or a.get("deadline"),
+                    "location": match.get("location") or a.get("location"),
+                }
+            )
+        else:
+            resolved.append(a)
+    return resolved
+
+
 def fetch_imap_alerts(days: int = 2) -> list[dict]:
     env = load_env_local()
     user = os.environ.get("GMAIL_ADDRESS") or env.get("GMAIL_ADDRESS")

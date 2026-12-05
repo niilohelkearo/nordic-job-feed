@@ -226,6 +226,44 @@ def test_retries_transport_errors():
         assert client.get("https://api.example/x").status_code == 200
 
 
+# --- longitudinal ghost-job history index ------------------------------------
+
+
+def test_update_history_index_tracks_days_open_and_reposts():
+    from datetime import date
+    from scrape_feed import update_history_index, validate_result
+
+    base_row = {
+        "title": "Strategy Trainee",
+        "company": "Example Oy",
+        "url": "https://example.fi/jobs/1",
+        "location": "Helsinki",
+        "posted_date": "2026-12-01",
+        "deadline": None,
+        "employment_type": "fulltime",
+        "portal": "ashby-example",
+        "source": "cli",
+        "description_snippet": "Strategy role",
+    }
+    history = {}
+    rows1, history = update_history_index([base_row], history, today=date(2026, 12, 1))
+    assert rows1[0]["first_seen_in_feed"] == "2026-12-01"
+    assert rows1[0]["days_open"] == 1
+    assert rows1[0]["repost_count"] == 0
+    assert validate_result(rows1[0]) == []
+
+    # Consecutive day -> days_open increments, repost_count stays 0
+    rows2, history = update_history_index([base_row], history, today=date(2026, 12, 2))
+    assert rows2[0]["days_open"] == 2
+    assert rows2[0]["repost_count"] == 0
+
+    # Missing for >= 3 days then reappearing -> repost_count increments
+    rows3, history = update_history_index([base_row], history, today=date(2026, 12, 6))
+    assert rows3[0]["days_open"] == 6
+    assert rows3[0]["repost_count"] == 1
+    assert validate_result(rows3[0]) == []
+
+
 # --- parser suites -------------------------------------------------------------
 # ATS and board parser tests live in cases_ats.py / cases_boards.py (named so pytest
 # does not collect them twice) and are pulled in here so this file is the single

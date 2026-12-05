@@ -43,6 +43,45 @@ def _days_until(iso_date: str | None, today: date) -> int | None:
         return None
 
 
+def _format_job_line(score: float, job: dict) -> str:
+    title = html.escape(job.get("title") or "Untitled")
+    company = html.escape(job.get("company") or "Unknown")
+    loc = html.escape(job.get("location") or "")
+    url = html.escape(job.get("url") or "")
+    flags = list(job.get("flags") or [])
+    ghost = (job.get("ghost_risk") or "low").lower()
+    if ghost in ("medium", "high"):
+        gsig = ", ".join((job.get("ghost_signals") or [])[:2])
+        flags.append(f"⚠ Ghost: {ghost}" + (f" ({gsig})" if gsig else ""))
+    flag_str = f" | {html.escape(' · '.join(flags[:4]))}" if flags else ""
+    dl_str = f" | DL {html.escape(job['deadline'])}" if job.get("deadline") else ""
+    return (
+        f'• {_meter_tag(score, job)} <b>{company}</b> — <a href="{url}">{title}</a>'
+        f"{(' (' + loc + ')') if loc else ''}{dl_str}{flag_str}"
+    )
+
+
+def split_telegram_messages(text: str, limit: int = 4000) -> list[str]:
+    """Split a long HTML digest cleanly on newline boundaries under Telegram's 4096 limit."""
+    if len(text) <= limit:
+        return [text]
+    chunks: list[str] = []
+    cur: list[str] = []
+    cur_len = 0
+    for line in text.splitlines():
+        add_len = len(line) + (1 if cur else 0)
+        if cur and cur_len + add_len > limit:
+            chunks.append("\n".join(cur))
+            cur = [line]
+            cur_len = len(line)
+        else:
+            cur.append(line)
+            cur_len += add_len
+    if cur:
+        chunks.append("\n".join(cur))
+    return chunks
+
+
 def _meter_tag(score: float, job: dict) -> str:
     iem = job.get("interest_iem")
     req = job.get("requirements_match")
@@ -113,25 +152,18 @@ def build_message(
             lines.append(f'• {_meter_tag(score, job)} <b>{company}</b> — <a href="{url}">{title}</a> ({dl}, {when})')
 
     if new_hits:
-        lines.append(f"\n<b>New Matches ({len(new_hits)}):</b>")
-        for score, _, job in new_hits[:15]:
-            title = html.escape(job.get("title") or "Untitled")
-            company = html.escape(job.get("company") or "Unknown")
-            loc = html.escape(job.get("location") or "")
-            url = html.escape(job.get("url") or "")
-            flags = list(job.get("flags") or [])
-            ghost = (job.get("ghost_risk") or "low").lower()
-            if ghost in ("medium", "high"):
-                gsig = ", ".join((job.get("ghost_signals") or [])[:2])
-                flags.append(f"⚠ Ghost: {ghost}" + (f" ({gsig})" if gsig else ""))
-            flag_str = f" | {html.escape(' · '.join(flags[:4]))}" if flags else ""
-            dl_str = f" | DL {html.escape(job['deadline'])}" if job.get("deadline") else ""
-            lines.append(
-                f'• {_meter_tag(score, job)} <b>{company}</b> — <a href="{url}">{title}</a>'
-                f"{(' (' + loc + ')') if loc else ''}{dl_str}{flag_str}"
-            )
-        if len(new_hits) > 15:
-            lines.append(f"<i>+{len(new_hits) - 15} more in your local HTML dashboard.</i>")
+        high = [(s, k, j) for s, k, j in new_hits if s >= 70.0]
+        opts = [(s, k, j) for s, k, j in new_hits if s < 70.0]
+        if high:
+            lines.append(f"\n<b>High Priority ({len(high)}):</b>")
+            for score, _, job in high[:12]:
+                lines.append(_format_job_line(score, job))
+        if opts:
+            lines.append(f"\n<b>Options &amp; Stretches ({len(opts)}):</b>")
+            for score, _, job in opts[:12]:
+                lines.append(_format_job_line(score, job))
+        if len(new_hits) > 24:
+            lines.append(f"<i>+{len(new_hits) - 24} more in your local HTML dashboard.</i>")
 
     if health_warnings:
         lines.append("\n<b>Scraper Health Alerts:</b>")
@@ -149,19 +181,20 @@ def send_telegram(message: str) -> None:
         raise RuntimeError("Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID in .env.local or environment")
 
     api_url = f"https://api.telegram.org/bot{token}/sendMessage"
-    payload = json.dumps(
-        {
-            "chat_id": chat_id,
-            "text": message[:4000],
-            "parse_mode": "HTML",
-            "disable_web_page_preview": True,
-        }
-    ).encode("utf-8")
-    req = urllib.request.Request(api_url, data=payload, headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        body = json.loads(resp.read().decode("utf-8"))
-        if not body.get("ok"):
-            raise RuntimeError(f"Telegram API error: {body}")
+    for chunk in split_telegram_messages(message, limit=4000):
+        payload = json.dumps(
+            {
+                "chat_id": chat_id,
+                "text": chunk,
+                "parse_mode": "HTML",
+                "disable_web_page_preview": True,
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(api_url, data=payload, headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+            if not body.get("ok"):
+                raise RuntimeError(f"Telegram API error: {body}")
 
 
 def main() -> int:

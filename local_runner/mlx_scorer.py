@@ -12,6 +12,7 @@ import argparse
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,6 +47,57 @@ def extract_json_object(raw: str) -> dict:
     return json.loads(m.group(0))
 
 
+def _clamp_int(val: object, default: int = 50) -> int:
+    try:
+        return max(0, min(100, int(round(float(val)))))  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return default
+
+
+def validate_and_normalize_prediction(parsed: dict, item: dict) -> dict:
+    """Normalize model JSON to CONTRACT.md §3 with clamped 0-100 meters and overall score."""
+    raw_scores = parsed.get("scores") or {}
+    scores = {
+        "technical": _clamp_int(raw_scores.get("technical")),
+        "experience": _clamp_int(raw_scores.get("experience")),
+        "behavioral": _clamp_int(raw_scores.get("behavioral")),
+        "career": _clamp_int(raw_scores.get("career")),
+    }
+    iem = parsed.get("interest_iem")
+    req = parsed.get("requirements_match")
+    interest_iem = _clamp_int(iem) if iem is not None else round(0.67 * scores["career"] + 0.33 * scores["behavioral"])
+    req_match = _clamp_int(req) if req is not None else round(0.55 * scores["technical"] + 0.45 * scores["experience"])
+    overall = round(
+        0.30 * scores["technical"]
+        + 0.25 * scores["experience"]
+        + 0.15 * scores["behavioral"]
+        + 0.30 * scores["career"],
+        1,
+    )
+    ghost = str(parsed.get("ghost_risk") or "low").lower()
+    if ghost not in ("low", "medium", "high"):
+        ghost = "low"
+    return {
+        "key": item["key"],
+        "status": parsed.get("status") if parsed.get("status") in ("scored", "expired") else "scored",
+        "overall": overall,
+        "interest_iem": interest_iem,
+        "requirements_match": req_match,
+        "scores": scores,
+        "location_verdict": parsed.get("location_verdict") if parsed.get("location_verdict") in ("PASS", "FAIL", "FLAG") else "PASS",
+        "language_verdict": parsed.get("language_verdict") if parsed.get("language_verdict") in ("PASS", "FAIL", "FLAG") else "PASS",
+        "schedule_verdict": parsed.get("schedule_verdict") if parsed.get("schedule_verdict") in ("PASS", "FAIL", "FLAG") else "PASS",
+        "ghost_risk": ghost,
+        "ghost_signals": [str(s) for s in (parsed.get("ghost_signals") or [])][:4],
+        "deadline": parsed.get("deadline"),
+        "strengths": [str(s) for s in (parsed.get("strengths") or [])][:5],
+        "gaps": [str(s) for s in (parsed.get("gaps") or [])][:5],
+        "flags": [str(s) for s in (parsed.get("flags") or [])][:6],
+        "digest": str(parsed.get("digest") or "")[:600],
+        "guard": item.get("guard", "clean"),
+    }
+
+
 def score_batch_mlx(
     items: list[dict],
     model_path: str,
@@ -64,6 +116,7 @@ def score_batch_mlx(
     load_kwargs = {"adapter_path": adapter_path} if adapter_path else {}
     model, tokenizer = load(model_path, **load_kwargs)
     results: list[dict] = []
+    t0 = time.monotonic()
 
     for item in items:
         user_msg = (
@@ -80,35 +133,20 @@ def score_batch_mlx(
             {"role": "user", "content": user_msg},
         ]
         prompt = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-        raw_out = generate(model, tokenizer, prompt=prompt, max_tokens=max_tokens, verbose=False)
-        parsed = extract_json_object(raw_out)
-        scores = parsed["scores"]
-        interest_iem = parsed.get("interest_iem")
-        if interest_iem is None:
-            interest_iem = round(0.67 * scores["career"] + 0.33 * scores["behavioral"])
-        req_match = parsed.get("requirements_match")
-        if req_match is None:
-            req_match = round(0.55 * scores["technical"] + 0.45 * scores["experience"])
-        results.append(
-            {
-                "key": item["key"],
-                "status": parsed.get("status", "scored"),
-                "interest_iem": int(round(interest_iem)),
-                "requirements_match": int(round(req_match)),
-                "scores": scores,
-                "location_verdict": parsed.get("location_verdict", "PASS"),
-                "language_verdict": parsed.get("language_verdict", "PASS"),
-                "schedule_verdict": parsed.get("schedule_verdict", "PASS"),
-                "ghost_risk": parsed.get("ghost_risk", "low"),
-                "ghost_signals": parsed.get("ghost_signals") or [],
-                "deadline": parsed.get("deadline"),
-                "strengths": parsed.get("strengths") or [],
-                "gaps": parsed.get("gaps") or [],
-                "flags": parsed.get("flags") or [],
-                "digest": parsed.get("digest") or "",
-                "guard": item.get("guard", "clean"),
-            }
-        )
+        parsed = None
+        for _attempt in range(2):
+            raw_out = generate(model, tokenizer, prompt=prompt, max_tokens=max_tokens, verbose=False)
+            try:
+                parsed = extract_json_object(raw_out)
+                break
+            except (ValueError, json.JSONDecodeError):
+                continue
+        if parsed is None:
+            raise ValueError(f"Failed to parse valid JSON for job key={item.get('key')}")
+        results.append(validate_and_normalize_prediction(parsed, item))
+
+    elapsed = max(0.001, time.monotonic() - t0)
+    print(f"mlx_scorer: scored {len(results)} jobs in {elapsed:.1f}s ({len(results)/elapsed:.2f} jobs/s)", file=sys.stderr)
     return results
 
 

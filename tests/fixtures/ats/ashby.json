@@ -1,0 +1,44 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "a1b2c3d4-0001",
+      "title": "Senior Backend Engineer",
+      "department": "Engineering",
+      "location": "Helsinki, Finland",
+      "employmentType": "FullTime",
+      "publishedAt": "2026-11-20T09:15:00.000+00:00",
+      "isRemote": false,
+      "jobUrl": "https://jobs.ashbyhq.com/iceye/a1b2c3d4-0001",
+      "applyUrl": "https://jobs.ashbyhq.com/iceye/a1b2c3d4-0001/application",
+      "descriptionPlain": "Build satellite data pipelines in Python and Go.",
+      "descriptionHtml": "<p>Build <b>satellite</b> data pipelines in Python and Go.</p>"
+    },
+    {
+      "id": "a1b2c3d4-0002",
+      "title": "Machine Learning Engineer",
+      "department": "Research",
+      "location": "Remote - Europe",
+      "employmentType": "Contract",
+      "publishedAt": "2026-11-28T12:00:00.000+00:00",
+      "isRemote": true,
+      "jobUrl": "https://jobs.ashbyhq.com/iceye/a1b2c3d4-0002",
+      "applyUrl": "https://jobs.ashbyhq.com/iceye/a1b2c3d4-0002/application",
+      "descriptionPlain": "Train models on SAR imagery.",
+      "descriptionHtml": null
+    },
+    {
+      "id": "a1b2c3d4-0003",
+      "title": "Account Executive",
+      "department": "Sales",
+      "location": "San Francisco, CA",
+      "employmentType": "FullTime",
+      "publishedAt": "2026-11-15T08:00:00.000+00:00",
+      "isRemote": false,
+      "jobUrl": "https://jobs.ashbyhq.com/iceye/a1b2c3d4-0003",
+      "applyUrl": "https://jobs.ashbyhq.com/iceye/a1b2c3d4-0003/application",
+      "descriptionPlain": "Sell to US customers.",
+      "descriptionHtml": null
+    }
+  ]
+}

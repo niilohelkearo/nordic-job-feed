@@ -1,0 +1,53 @@
+[
+  {
+    "id": "7b1e0a10-0001",
+    "text": "Java Developer",
+    "hostedUrl": "https://jobs.lever.co/netlight/7b1e0a10-0001",
+    "applyUrl": "https://jobs.lever.co/netlight/7b1e0a10-0001/apply",
+    "createdAt": 1764669600000,
+    "categories": {
+      "commitment": "Full time",
+      "location": "Stockholm",
+      "team": "Consulting",
+      "allLocations": ["Stockholm", "Helsinki"]
+    },
+    "country": "SE",
+    "workplaceType": "onsite",
+    "descriptionPlain": "Develop Java services for enterprise clients.",
+    "description": "<div>Develop Java services for enterprise clients.</div>"
+  },
+  {
+    "id": "7b1e0a10-0002",
+    "text": "UX Designer",
+    "hostedUrl": "https://jobs.lever.co/netlight/7b1e0a10-0002",
+    "applyUrl": "https://jobs.lever.co/netlight/7b1e0a10-0002/apply",
+    "createdAt": 1764583200000,
+    "categories": {
+      "commitment": "Part time",
+      "location": "Helsinki, Finland",
+      "team": "Design",
+      "allLocations": ["Helsinki, Finland"]
+    },
+    "country": "FI",
+    "workplaceType": "hybrid",
+    "descriptionPlain": "Design consumer and B2B interfaces.",
+    "description": "<div>Design consumer and B2B interfaces.</div>"
+  },
+  {
+    "id": "7b1e0a10-0003",
+    "text": "Scrum Master",
+    "hostedUrl": "https://jobs.lever.co/netlight/7b1e0a10-0003",
+    "applyUrl": "https://jobs.lever.co/netlight/7b1e0a10-0003/apply",
+    "createdAt": 1764410400000,
+    "categories": {
+      "commitment": "Full time",
+      "location": "Berlin",
+      "team": "Delivery",
+      "allLocations": ["Berlin"]
+    },
+    "country": "DE",
+    "workplaceType": "onsite",
+    "descriptionPlain": "Facilitate agile delivery teams.",
+    "description": "<div>Facilitate agile delivery teams.</div>"
+  }
+]

@@ -1,0 +1,26 @@
+{
+  "total": 3,
+  "jobPostings": [
+    {
+      "title": "Process Engineer",
+      "externalPath": "/job/Espoo-Finland/Process-Engineer_R-10001",
+      "locationsText": "Espoo, Finland",
+      "postedOn": "Posted Today",
+      "bulletFields": ["R-10001", "Engineering"]
+    },
+    {
+      "title": "Mill Operator",
+      "externalPath": "/job/Kuusankoski-Finland/Mill-Operator_R-10002",
+      "locationsText": "Kuusankoski, Finland",
+      "postedOn": "Posted 3 Days Ago",
+      "bulletFields": ["R-10002"]
+    },
+    {
+      "title": "Sustainability Analyst",
+      "externalPath": "/job/Stockholm-Sweden/Sustainability-Analyst_R-10003",
+      "locationsText": "Stockholm, Sweden",
+      "postedOn": "Posted 30+ Days Ago",
+      "bulletFields": ["R-10003"]
+    }
+  ]
+}

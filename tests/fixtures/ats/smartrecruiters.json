@@ -1,0 +1,54 @@
+{
+  "offset": 0,
+  "limit": 100,
+  "totalFound": 3,
+  "content": [
+    {
+      "id": "744000165247129",
+      "name": "Senior Consultant, Structural Engineering",
+      "uuid": "aab56764-07a4-43b1-a21c-6e715427bd26",
+      "refNumber": "REF15052N",
+      "company": {"identifier": "AFRY", "name": "AFRY"},
+      "releasedDate": "2026-12-04T13:57:09.394Z",
+      "location": {
+        "city": "Vantaa",
+        "region": "Uusimaa",
+        "country": "fi",
+        "remote": false,
+        "hybrid": true,
+        "fullLocation": "Vantaa, Uusimaa, Finland"
+      },
+      "typeOfEmployment": {"id": "permanent", "label": "Full-time"}
+    },
+    {
+      "id": "744000165247130",
+      "name": "Project Controller",
+      "company": {"identifier": "AFRY", "name": "AFRY"},
+      "releasedDate": "2026-11-18T09:00:00.000Z",
+      "location": {
+        "city": "Stockholm",
+        "region": "Stockholms lan",
+        "country": "se",
+        "remote": false,
+        "hybrid": false,
+        "fullLocation": "Stockholm, Stockholms lan, Sweden"
+      },
+      "typeOfEmployment": {"id": "permanent", "label": "Full-time"}
+    },
+    {
+      "id": "744000165247131",
+      "name": "Graduate Engineer",
+      "company": {"identifier": "AFRY", "name": "AFRY"},
+      "releasedDate": "2026-11-02T10:30:00.000Z",
+      "location": {
+        "city": "Tampere",
+        "region": "Pirkanmaa",
+        "country": "fi",
+        "remote": false,
+        "hybrid": false,
+        "fullLocation": "Tampere, Pirkanmaa, Finland"
+      },
+      "typeOfEmployment": {"id": "temporary", "label": "Part-time"}
+    }
+  ]
+}

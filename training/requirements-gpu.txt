@@ -1,0 +1,29 @@
+# GPU-side dependencies for the Verda H100 pipeline (NOT needed for CPU tests or --help).
+# Install on the Verda instance (CUDA 12.x, Python 3.10-3.12):
+#     python -m venv .venv && . .venv/bin/activate
+#     pip install -r training/requirements-gpu.txt
+# (`pip install flash-attn` needs a CUDA toolchain; add --no-build-isolation if the build fails.)
+
+# Teacher serving + fast eval generation (vLLM pins its own compatible torch; install it FIRST/alone if conflicts)
+vllm>=0.8,<0.12
+torch>=2.5,<2.10
+
+# Fine-tuning
+transformers>=4.49,<5
+peft>=0.14,<0.18
+trl>=0.15,<0.25
+accelerate>=1.2,<2
+datasets>=3.0,<5
+flash-attn>=2.7,<3 ; platform_system == "Linux"
+huggingface_hub[cli]>=0.27
+safetensors>=0.4.5
+sentencepiece>=0.2
+
+# CPU-side libs the scripts also use
+httpx>=0.27
+
+# Optional experiment tracking (train_lora.py --wandb)
+wandb>=0.19
+
+# Mac-only, NOT installed on Verda (needed for export_mlx.py --steps mlx and local inference):
+#     uv pip install mlx-lm        # Apple Silicon only

@@ -533,3 +533,12 @@ def test_extract_json_object_strips_think_and_leading_braces():
     raw_prose = f"Note {{draft}} before JSON:\n{payload}\nDone."
     assert pf.extract_json_object(raw_prose) == good
     assert eb.parse_prediction({"raw": raw_prose}) == good
+
+
+def test_patch_qwen3_non_thinking_template():
+    class FakeTok:
+        chat_template = "{%- if enable_thinking is defined and enable_thinking is false %}<think>\n\n</think>{%- endif %}"
+    tok = FakeTok()
+    assert pf.patch_qwen3_non_thinking_template(tok) is True
+    assert "enable_thinking is not defined or enable_thinking is false" in tok.chat_template
+    assert pf.patch_qwen3_non_thinking_template(tok) is False

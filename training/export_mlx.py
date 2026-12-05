@@ -34,6 +34,7 @@ Launch examples:
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import platform
 import shlex
 import subprocess
@@ -43,6 +44,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+from training.prompt_format import patch_qwen3_non_thinking_template  # noqa: E402
 
 
 # ------------------------------------------------------- pure command builders
@@ -83,7 +86,10 @@ def merge_lora(base: str, adapter: str, merged_dir: str) -> None:
     model = AutoModelForCausalLM.from_pretrained(base, torch_dtype=torch.bfloat16)
     model = PeftModel.from_pretrained(model, adapter).merge_and_unload()
     model.save_pretrained(merged_dir, safe_serialization=True)
-    AutoTokenizer.from_pretrained(base).save_pretrained(merged_dir)
+    tok = AutoTokenizer.from_pretrained(base)
+    if "qwen3" in base.lower():
+        patch_qwen3_non_thinking_template(tok)
+    tok.save_pretrained(merged_dir)
 
 
 def plan(args) -> list[tuple[str, list[str] | None]]:
@@ -141,9 +147,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         return 0
     for name, cmd in steps:
-        if name == "mlx" and not is_apple_silicon():
-            print("ERROR: the MLX conversion step needs Apple Silicon (macOS arm64). Copy the merged dir to your "
-                  "Mac and run with --steps mlx there.", file=sys.stderr)
+        if name == "mlx" and not is_apple_silicon() and importlib.util.find_spec("mlx_lm") is None:
+            print("ERROR: mlx-lm is not installed here. Install `mlx[cpu] mlx-lm` (Linux) or `mlx-lm` (Apple Silicon).",
+                  file=sys.stderr)
             return 4
         if cmd is None:
             Path(args.merged_dir).mkdir(parents=True, exist_ok=True)

@@ -214,3 +214,20 @@ def overall_score(scores: dict) -> float:
 
 def dumps_target(target: dict) -> str:
     return json.dumps(target, ensure_ascii=False)
+
+
+def patch_qwen3_non_thinking_template(tokenizer: object) -> bool:
+    """Make Qwen3's chat_template default to non-thinking unless enable_thinking=True is passed.
+
+    Prevents trl completion-only loss prefix mismatches and bakes fast non-thinking JSON
+    generation into exported 4-bit MLX tokenizers. Returns True if modified.
+    """
+    tmpl = getattr(tokenizer, "chat_template", None)
+    if not isinstance(tmpl, str):
+        return False
+    old = "{%- if enable_thinking is defined and enable_thinking is false %}"
+    new = "{%- if enable_thinking is not defined or enable_thinking is false %}"
+    if old in tmpl:
+        tokenizer.chat_template = tmpl.replace(old, new)  # type: ignore[attr-defined]
+        return True
+    return False

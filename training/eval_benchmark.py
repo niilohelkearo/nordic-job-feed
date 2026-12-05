@@ -346,6 +346,7 @@ def cmd_generate(args) -> int:
     prompts = [r["messages"] for r in holdout]
     texts: list[str]
     if args.backend == "vllm":
+        import inspect
         from vllm import LLM, SamplingParams  # type: ignore
         kw = {"enable_lora": True, "max_lora_rank": 64} if args.adapter else {}
         llm = LLM(model=args.model, tensor_parallel_size=args.tp, max_model_len=args.max_model_len, **kw)
@@ -353,7 +354,10 @@ def cmd_generate(args) -> int:
         if args.adapter:
             from vllm.lora.request import LoRARequest  # type: ignore
             lora = LoRARequest("student", 1, args.adapter)
-        outs = llm.chat(prompts, SamplingParams(temperature=0.0, max_tokens=args.max_tokens), lora_request=lora)
+        chat_kw: dict = {"lora_request": lora}
+        if "qwen3" in args.model.lower() and not args.adapter and "chat_template_kwargs" in inspect.signature(llm.chat).parameters:
+            chat_kw["chat_template_kwargs"] = {"enable_thinking": False}
+        outs = llm.chat(prompts, SamplingParams(temperature=0.0, max_tokens=args.max_tokens), **chat_kw)
         texts = [o.outputs[0].text for o in outs]
     else:
         import torch  # type: ignore

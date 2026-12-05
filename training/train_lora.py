@@ -41,7 +41,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from training.prompt_format import dumps_target  # noqa: E402
+from training.prompt_format import dumps_target, patch_qwen3_non_thinking_template  # noqa: E402
 
 LORA_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
 META_KEYS = ("key", "guard")
@@ -103,6 +103,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--strip-meta", action="store_true",
                     help="Drop key/guard from the assistant JSON (they are derivable; mlx_scorer overwrites them).")
     ap.add_argument("--no-flash-attn", action="store_true", help="Use sdpa even if flash-attn is installed.")
+    ap.add_argument("--keep-thinking", action="store_true", help="Keep Qwen3 default thinking mode instead of patching non-thinking.")
     ap.add_argument("--wandb", action="store_true", help="Report to Weights & Biases.")
     ap.add_argument("--wandb-project", default="nordic-job-distill")
     ap.add_argument("--max-train-examples", type=int, default=None, help="Cap examples (smoke test).")
@@ -144,6 +145,8 @@ def main(argv: list[str] | None = None) -> int:
     tok = AutoTokenizer.from_pretrained(args.base)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
+    if "qwen3" in args.base.lower() and not args.keep_thinking:
+        patch_qwen3_non_thinking_template(tok)
     attn = "flash_attention_2" if (importlib.util.find_spec("flash_attn") and not args.no_flash_attn) else "sdpa"
     model = AutoModelForCausalLM.from_pretrained(args.base, torch_dtype=torch.bfloat16, attn_implementation=attn)
     peft_cfg = LoraConfig(r=args.lora_r, lora_alpha=args.lora_alpha, lora_dropout=args.lora_dropout,

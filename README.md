@@ -26,7 +26,7 @@ Zero-cloud-token overnight Finnish & Nordic job discovery, **Verda H100 → Appl
 - **[`local_runner/`](local_runner/README.md)** — Apple M4 morning runner, LinkedIn Job Alert IMAP parser, pre-filter, MLX scorer, Telegram digest, and `launchd` plist.
 - **[`calibration/`](calibration/README.md)** — Interactive dual-meter rating CLI, evaluator, and private local M4 LoRA trainer.
 - **[`weekend_sweep/`](weekend_sweep/README.md)** — Configurable `firecrawl search` sweep (`queries.json`, `--dry-run`).
-- **[`docs/`](docs/INTEGRATION_AI_JOB_SEARCH.md)** — [`INTEGRATION_AI_JOB_SEARCH.md`](docs/INTEGRATION_AI_JOB_SEARCH.md), [`APPLY_TOKEN_DIET.md`](docs/APPLY_TOKEN_DIET.md), and [`BENCHMARK_TEMPLATE.md`](docs/BENCHMARK_TEMPLATE.md).
+- **[`docs/`](docs/INTEGRATION_AI_JOB_SEARCH.md)** — [`INTEGRATION_AI_JOB_SEARCH.md`](docs/INTEGRATION_AI_JOB_SEARCH.md), [`APPLY_TOKEN_DIET.md`](docs/APPLY_TOKEN_DIET.md), [`BENCHMARK_TEMPLATE.md`](docs/BENCHMARK_TEMPLATE.md), and **[`PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)** (current status, verified source findings, decisions, Verda budget, next steps).
 
 ## Quick Start
 

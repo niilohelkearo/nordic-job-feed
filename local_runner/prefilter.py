@@ -45,7 +45,7 @@ SWEDISH_REQUIRED_BODY_RE = re.compile(
 
 NON_IEM_CAD_RE = re.compile(
     r"\b(sähkösuunnittel|lvi[\s-]?suunnittel|rakennesuunnittel|sprinklerisuunnittel|"
-    r"sähköasemasuunnittel|talotekniikkasuunnittel|arkkitehtisuunnittel)\b",
+    r"sähköasemasuunnittel|talotekniikkasuunnittel|arkkitehtisuunnittel)",
     re.IGNORECASE,
 )
 

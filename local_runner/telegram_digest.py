@@ -74,20 +74,24 @@ def build_message(
         status = job.get("status", "new")
         if status in ("expired", "skipped", "applied", "rejected"):
             continue
+        if any(job.get(g) == "FAIL" for g in ("location_verdict", "language_verdict", "schedule_verdict")):
+            continue
         score = job.get("score")
         if score is None:
             fit_map = {"high": 75.0, "medium": 58.0, "low": 35.0}
             score = fit_map.get(job.get("fit", ""), 50.0)
         score = float(score)
+        req_match = job.get("requirements_match")
+        passes_threshold = score >= min_score or (req_match is not None and float(req_match) >= 75.0)
 
         is_new = (new_keys is not None and key in new_keys) or (
             new_keys is None and job.get("first_seen") == today.isoformat()
         )
-        if is_new and score >= min_score:
+        if is_new and passes_threshold:
             new_hits.append((score, key, job))
 
         days_left = _days_until(job.get("deadline"), today)
-        if days_left is not None and 0 <= days_left <= urgent_days and score >= min_score:
+        if days_left is not None and 0 <= days_left <= urgent_days and passes_threshold:
             urgent_hits.append((days_left, score, key, job))
 
     new_hits.sort(key=lambda x: x[0], reverse=True)
@@ -115,8 +119,12 @@ def build_message(
             company = html.escape(job.get("company") or "Unknown")
             loc = html.escape(job.get("location") or "")
             url = html.escape(job.get("url") or "")
-            flags = job.get("flags") or []
-            flag_str = f" | {html.escape(' · '.join(flags[:3]))}" if flags else ""
+            flags = list(job.get("flags") or [])
+            ghost = (job.get("ghost_risk") or "low").lower()
+            if ghost in ("medium", "high"):
+                gsig = ", ".join((job.get("ghost_signals") or [])[:2])
+                flags.append(f"⚠ Ghost: {ghost}" + (f" ({gsig})" if gsig else ""))
+            flag_str = f" | {html.escape(' · '.join(flags[:4]))}" if flags else ""
             dl_str = f" | DL {html.escape(job['deadline'])}" if job.get("deadline") else ""
             lines.append(
                 f'• {_meter_tag(score, job)} <b>{company}</b> — <a href="{url}">{title}</a>'

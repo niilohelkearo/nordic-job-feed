@@ -31,7 +31,10 @@ Produced by `scrape_feed.py` (Prompt 01), consumed by `training/collect_corpus.p
       "employment_type": "full_time",
       "portal": "jobly",
       "source": "cli",
-      "description_snippet": "Optional short preview text (<= 600 chars)"
+      "description_snippet": "Optional short preview text (<= 600 chars)",
+      "first_seen_in_feed": "2026-12-05",
+      "days_open": 1,
+      "repost_count": 0
     }
   ]
 }
@@ -39,6 +42,7 @@ Produced by `scrape_feed.py` (Prompt 01), consumed by `training/collect_corpus.p
 
 - Missing optional string fields MUST be `null`, never omitted.
 - `source` MUST be `"cli"` or `"websearch"`.
+- `first_seen_in_feed`, `days_open`, and `repost_count` are optional longitudinal fields maintained across daily runs in `data/history_index.json` to power objective ghost/shadow-job detection.
 
 ---
 
@@ -82,6 +86,8 @@ Produced by `training/teacher_label_vllm.py` (Prompt 03) and `local_runner/mlx_s
   "location_verdict": "PASS",
   "language_verdict": "PASS",
   "schedule_verdict": "PASS",
+  "ghost_risk": "low",
+  "ghost_signals": [],
   "deadline": "2027-02-14",
   "flags": ["✓ Clean fit", "⚠ Tech: SQL nice-to-have"],
   "strengths": [
@@ -96,10 +102,11 @@ Produced by `training/teacher_label_vllm.py` (Prompt 03) and `local_runner/mlx_s
 }
 ```
 
-### Dual-Meter & Weighted Overall Score Formula (compatible with `ai-job-search/tools/rank_state.py`)
-Every posting is surfaced to the user on **two explicit meters (`0–100`)**:
+### Dual-Meter, Ghost-Job Risk & Weighted Overall Score Formula (compatible with `ai-job-search/tools/rank_state.py`)
+Every posting is surfaced to the user on **two explicit meters (`0–100`)** plus a **ghost/shadow-job risk indicator**:
 - **`interest_iem`** (`0–100`): How interesting and relevant the role is to the candidate's IEM / business / leadership / target tracks.
 - **`requirements_match`** (`0–100`): How realistically the candidate's current study stage, skills, and experience match what the employer is hiring for.
+- **`ghost_risk`** (`"low" | "medium" | "high"`) + **`ghost_signals`** (short factual reasons): Combines longitudinal feed metadata (`days_open > 45`, `repost_count >= 2`) with textual cues (evergreen *"open application / talent pool / tulevia tarpeita varten"*, missing team/contact/start-date/deadline, contradictory requirements, unnamed staffing-agency fishing). Never hard-deletes a job—advises the candidate so they don't waste time on dead/evergreen listings.
 
 For compatibility with `rank_state.py`, the 4 sub-scores remain present and determine `overall`:
 ```text
@@ -108,8 +115,8 @@ overall = 0.30 * technical + 0.25 * experience + 0.15 * behavioral + 0.30 * care
 (If a downstream tool needs to derive the two meters from legacy 4-axis scores: `interest_iem ≈ 0.67 * career + 0.33 * behavioral`, `requirements_match ≈ 0.55 * technical + 0.45 * experience`.)
 - `status`: `"scored" | "expired" | "unreachable"`
 - `location_verdict` / `language_verdict` / `schedule_verdict`: `"PASS" | "FAIL" | "FLAG"`
-- `flags`: Inline UI/Telegram tags (`"✓ Clean fit"`, `"⚠ Tech: ..."`, `"⚠ 3rd+ yr"`, `"⚠ Master's"`, `"⚠ Exp: ..."`, `"⚠ Full-time perm"`).
-- Telegram morning ping threshold: `overall >= 55` (and no `"FAIL"` gate), displaying both meters (`[Int 92 | Req 84]`), plus any open match with `deadline <= 5 days`.
+- `flags`: Inline UI/Telegram tags (`"✓ Clean fit"`, `"⚠ Tech: ..."`, `"⚠ 3rd+ yr"`, `"⚠ Master's"`, `"⚠ Exp: ..."`, `"⚠ Full-time perm"`, `"⚠ Ghost risk: high"`).
+- Telegram morning ping threshold (wide-open policy): **`(overall >= 55 OR requirements_match >= 75)`** (and no `"FAIL"` gate), displaying both meters (`[IEM 92 | Req 84]`) plus any `medium`/`high` ghost-risk warning, and any open match with `deadline <= 5 days`.
 
 ---
 

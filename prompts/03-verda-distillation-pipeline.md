@@ -24,6 +24,7 @@ Build a reproducible, single-weekend **Verda H100** distillation pipeline (~€6
    - Valid JSON schema rate (%)
    - Separate MAE & Spearman rank correlation (ρ) for BOTH meters (`interest_iem` and `requirements_match`) plus weighted `overall` vs. 70B teacher
    - Language-gate, location-gate & schedule-gate accuracy (%)
+   - Ghost/shadow-job risk (`ghost_risk: low|medium|high`) accuracy & macro-F1 (combining textual red/green flags like named contact/deadline/req-ID vs. evergreen talent-pool / *"tulevia tarpeita varten"* / contradictory boilerplate + longitudinal `days_open` / `repost_count` inputs!)
    - Inline gap-flag F1 (`✓ Clean fit`, `⚠ Tech`, `⚠ 3rd+ yr`, `⚠ Full-time perm`)
    - Telegram threshold (`>= 55`) precision & recall
 6. Merges LoRA weights and exports a ready-to-download **4-bit Apple Silicon MLX** artifact (`mlx_lm.convert --quantize --q-bits 4`) + optional GGUF fallback, sized for an **Apple M4 (16 GB RAM)** (~2.5–4.5 GB).

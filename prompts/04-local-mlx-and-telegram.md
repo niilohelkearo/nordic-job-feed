@@ -21,7 +21,7 @@ Turn the starter templates in `local_runner/` into a bulletproof, well-tested, z
    - Strictly validate every model response against `CONTRACT.md` §3 (recompute `overall = 0.30*technical + 0.25*experience + 0.15*behavioral + 0.30*career`, clamp `0..100`, retry once with lower temperature if JSON parsing fails).
    - Log Apple M4 throughput stats (`jobs/sec`, `tokens/sec`, peak RAM) and support both base MLX model (`--model`) and optional local private LoRA adapter (`--adapter`).
 4. **Harden `local_runner/telegram_digest.py` & `nightly_local.py`:**
-   - Group new matches (`overall >= 55` and `language_verdict != FAIL` and `location_verdict != FAIL`) into **Dream/Strong (`>= 70`)** vs. **Stretch (`55–69`)**, put **Urgent Deadlines (`<= 5 days`)** at the top, and include **Scraper Health Alerts** if any source in `sources_health` failed or returned 0 hits.
+   - Implement the wide-open Telegram pass rule: ping when **`(overall >= 55 OR requirements_match >= 75)`** (and no `"FAIL"` gate), grouping matches into **High Priority (`overall >= 70`)** vs. **Options / Stretch** while displaying `[IEM X | Req Y]` and surfacing any `medium`/`high` `ghost_risk` badge (`⚠ Ghost: high (...)`), plus **Urgent Deadlines (`<= 5 days`)** at the top and **Scraper Health Alerts**.
    - Handle Telegram 4096-character limit cleanly by splitting into multiple messages if needed rather than truncating mid-tag.
    - Add `local_runner/README.md` with step-by-step macOS setup (Telegram `@BotFather`, Gmail App Password for read-only IMAP, installing `mlx-lm`, and installing the `launchd` plist).
 5. **Comprehensive Tests (`tests/test_local_runner.py`):**

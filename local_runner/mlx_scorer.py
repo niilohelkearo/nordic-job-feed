@@ -29,6 +29,8 @@ Return ONLY a single valid JSON object with exact keys:
   "location_verdict": "PASS" | "FAIL" | "FLAG",
   "language_verdict": "PASS" | "FAIL" | "FLAG",
   "schedule_verdict": "PASS" | "FAIL" | "FLAG",
+  "ghost_risk": "low" | "medium" | "high",
+  "ghost_signals": ["short factual signal if medium/high, e.g. evergreen talent pool or reposted 3x"],
   "deadline": "YYYY-MM-DD" | null,
   "flags": ["✓ Clean fit" | "⚠ Tech: ..." | "⚠ 3rd+ yr" | "⚠ Master's" | "⚠ Exp: ..." | "⚠ Full-time perm"],
   "strengths": ["short plain text bullet", "..."],
@@ -70,6 +72,7 @@ def score_batch_mlx(
             f"Title: {item.get('title')}\n"
             f"Company: {item.get('company')}\n"
             f"Location: {item.get('location')}\n"
+            f"Days Open: {item.get('days_open')} | Repost Count: {item.get('repost_count')}\n"
             f"Body:\n{(item.get('body') or item.get('description_snippet') or '')[:3500]}\n"
         )
         messages = [
@@ -96,6 +99,8 @@ def score_batch_mlx(
                 "location_verdict": parsed.get("location_verdict", "PASS"),
                 "language_verdict": parsed.get("language_verdict", "PASS"),
                 "schedule_verdict": parsed.get("schedule_verdict", "PASS"),
+                "ghost_risk": parsed.get("ghost_risk", "low"),
+                "ghost_signals": parsed.get("ghost_signals") or [],
                 "deadline": parsed.get("deadline"),
                 "strengths": parsed.get("strengths") or [],
                 "gaps": parsed.get("gaps") or [],

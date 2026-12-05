@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Format and send the morning job briefing via a private Telegram Bot.
+
+Reads TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID from environment or .env.local.
+Supports --dry-run to preview the exact message without sending.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import os
+import sys
+import urllib.request
+from datetime import date, datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+STATE = ROOT / "job_scraper" / "seen_jobs.json"
+ENV_LOCAL = ROOT / ".env.local"
+
+
+def load_env_local(path: Path = ENV_LOCAL) -> dict[str, str]:
+    env: dict[str, str] = {}
+    if not path.is_file():
+        return env
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        env[k.strip()] = v.strip().strip('"').strip("'")
+    return env
+
+
+def _days_until(iso_date: str | None, today: date) -> int | None:
+    if not iso_date:
+        return None
+    try:
+        return (datetime.strptime(iso_date[:10], "%Y-%m-%d").date() - today).days
+    except ValueError:
+        return None
+
+
+def build_message(
+    seen: dict[str, dict],
+    new_keys: set[str] | None = None,
+    min_score: float = 55.0,
+    urgent_days: int = 5,
+    health_warnings: list[str] | None = None,
+) -> str:
+    today = date.today()
+    new_hits: list[tuple[float, str, dict]] = []
+    urgent_hits: list[tuple[int, float, str, dict]] = []
+
+    for key, job in seen.items():
+        if not isinstance(job, dict):
+            continue
+        status = job.get("status", "new")
+        if status in ("expired", "skipped", "applied", "rejected"):
+            continue
+        score = job.get("score")
+        if score is None:
+            fit_map = {"high": 75.0, "medium": 58.0, "low": 35.0}
+            score = fit_map.get(job.get("fit", ""), 50.0)
+        score = float(score)
+
+        is_new = (new_keys is not None and key in new_keys) or (
+            new_keys is None and job.get("first_seen") == today.isoformat()
+        )
+        if is_new and score >= min_score:
+            new_hits.append((score, key, job))
+
+        days_left = _days_until(job.get("deadline"), today)
+        if days_left is not None and 0 <= days_left <= urgent_days and score >= min_score:
+            urgent_hits.append((days_left, score, key, job))
+
+    new_hits.sort(key=lambda x: x[0], reverse=True)
+    urgent_hits.sort(key=lambda x: (x[0], -x[1]))
+
+    lines: list[str] = [f"<b>Morning Job Digest — {today.isoformat()}</b>"]
+    if not new_hits and not urgent_hits and not health_warnings:
+        lines.append("No new matches (>= 55) or urgent deadlines today.")
+        return "\n".join(lines)
+
+    if urgent_hits:
+        lines.append("\n<b>Urgent Deadlines (&lt;= 5 days):</b>")
+        for days_left, score, _, job in urgent_hits[:8]:
+            title = html.escape(job.get("title") or "Untitled")
+            company = html.escape(job.get("company") or "Unknown")
+            url = html.escape(job.get("url") or "")
+            dl = html.escape(job.get("deadline") or "")
+            when = "TODAY" if days_left == 0 else f"{days_left}d left"
+            lines.append(f'• [{int(round(score))}] <b>{company}</b> — <a href="{url}">{title}</a> ({dl}, {when})')
+
+    if new_hits:
+        lines.append(f"\n<b>New Matches ({len(new_hits)}):</b>")
+        for score, _, job in new_hits[:15]:
+            title = html.escape(job.get("title") or "Untitled")
+            company = html.escape(job.get("company") or "Unknown")
+            loc = html.escape(job.get("location") or "")
+            url = html.escape(job.get("url") or "")
+            flags = job.get("flags") or []
+            flag_str = f" | {html.escape(' · '.join(flags[:3]))}" if flags else ""
+            dl_str = f" | DL {html.escape(job['deadline'])}" if job.get("deadline") else ""
+            lines.append(
+                f'• [{int(round(score))}] <b>{company}</b> — <a href="{url}">{title}</a>'
+                f"{(' (' + loc + ')') if loc else ''}{dl_str}{flag_str}"
+            )
+        if len(new_hits) > 15:
+            lines.append(f"<i>+{len(new_hits) - 15} more in your local HTML dashboard.</i>")
+
+    if health_warnings:
+        lines.append("\n<b>Scraper Health Alerts:</b>")
+        for w in health_warnings[:6]:
+            lines.append(f"• {html.escape(w)}")
+
+    return "\n".join(lines)
+
+
+def send_telegram(message: str) -> None:
+    env = load_env_local()
+    token = os.environ.get("TELEGRAM_BOT_TOKEN") or env.get("TELEGRAM_BOT_TOKEN")
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID") or env.get("TELEGRAM_CHAT_ID")
+    if not token or not chat_id:
+        raise RuntimeError("Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID in .env.local or environment")
+
+    api_url = f"https://api.telegram.org/bot{token}/sendMessage"
+    payload = json.dumps(
+        {
+            "chat_id": chat_id,
+            "text": message[:4000],
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(api_url, data=payload, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+        if not body.get("ok"):
+            raise RuntimeError(f"Telegram API error: {body}")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Build and send morning Telegram job digest.")
+    ap.add_argument("--state", type=Path, default=STATE)
+    ap.add_argument("--min-score", type=float, default=55.0)
+    ap.add_argument("--urgent-days", type=int, default=5)
+    ap.add_argument("--new-keys", help="Comma-separated list of newly added job keys")
+    ap.add_argument("--dry-run", action="store_true", help="Print formatted digest instead of sending")
+    args = ap.parse_args()
+
+    doc = json.loads(args.state.read_text(encoding="utf-8"))
+    seen = doc.get("seen", doc)
+    keys = {k.strip() for k in args.new_keys.split(",") if k.strip()} if args.new_keys else None
+    msg = build_message(seen, new_keys=keys, min_score=args.min_score, urgent_days=args.urgent_days)
+    if args.dry_run:
+        print(msg)
+        return 0
+    send_telegram(msg)
+    print("Telegram digest sent.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

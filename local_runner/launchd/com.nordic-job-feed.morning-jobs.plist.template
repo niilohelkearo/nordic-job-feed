@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.nordic-job-feed.morning-jobs</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/PATH/TO/python3</string>
+    <string>/PATH/TO/ai-job-search/tools/nightly_local.py</string>
+    <string>--with-imap</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>/PATH/TO/ai-job-search</string>
+
+  <!-- Fires at 07:00 daily, or immediately upon wake if Mac was asleep -->
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>7</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+
+  <key>StandardOutPath</key>
+  <string>/tmp/nordic-morning-jobs.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/nordic-morning-jobs.err.log</string>
+</dict>
+</plist>

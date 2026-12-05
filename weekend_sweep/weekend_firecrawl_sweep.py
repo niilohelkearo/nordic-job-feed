@@ -288,7 +288,8 @@ def main(argv: list[str] | None = None) -> int:
         _write_feed(args.out, candidates)
         print(f"Wrote {len(candidates)} rows to {args.out}")
     if not SCRAPE_STATE.exists():
-        print(f"{SCRAPE_STATE.relative_to(ROOT)} not found; skipping seen-jobs dedupe (feed file written).")
+        label = SCRAPE_STATE.relative_to(ROOT) if SCRAPE_STATE.is_relative_to(ROOT) else SCRAPE_STATE
+        print(f"{label} not found; skipping seen-jobs dedupe (feed file written).")
         return 0
 
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tmp:

@@ -4,7 +4,7 @@ Implements `prompts/02-boat-corpus-collector.md` and `prompts/03-verda-distillat
 Trains a rubric-conditioned 4B–7B student that runs on-device via `local_runner/mlx_scorer.py`.
 
 **Privacy:** only public job postings (collected while respecting `robots.txt`) paired with
-**synthetic** candidate rubrics (`syn-01` … `syn-25`). No real CV, rating, or personal data
+**synthetic** candidate rubrics (`syn-01` … `syn-25`, or up to `syn-200` via `--count`). No real CV, rating, or personal data
 enters any stage. Generated artifacts (`corpus*.jsonl`, `train*.jsonl`, `val*.jsonl`,
 `eval*.jsonl`, `models/`) are gitignored.
 
@@ -23,13 +23,14 @@ corpus_merged.jsonl + feed/history (days_open, repost_count) ──────�
 | `collect_corpus.py` | Boat CPU VMs / any | `--from-feed`, `--paginate-boards`, `--shard-index K --num-shards N`, `--rps`, `--resume` |
 | `clean_corpus.py` | anywhere | HTML → clean text, `fi/en/sv/other` detection, deadline extraction, `doc_id`, `merge` / `stats` |
 | `prompt_format.py` | anywhere | Byte-identical copy of `mlx_scorer`'s chat prompt + CONTRACT §3 validator / JSON schema |
-| `synthetic_profiles.py` | anywhere | 25 deterministic synthetic rubrics (wide-open, dual-meter guidance, schedule & language gates) |
-| `teacher_label_vllm.py` | Verda (vLLM) | `label` (async, guided JSON, retry, resume, `--dry-run`) and `split` |
+| `synthetic_profiles.py` | anywhere | 25 hand-built + up to thousands of generated synthetic rubrics (`--count`), 8 surface templates, wide-open / dual-meter / schedule & language gates |
+| `teacher_label_vllm.py` | Verda (vLLM) | `label` (guided JSON, retry, resume, `--samples N` self-consistency, `--holdout-profiles K`, `--pairs-file`), `split` (noise filter), `candidates`, `merge-teachers` |
 | `train_lora.py` | Verda H100 | `trl` SFT + `peft` LoRA (r=32, α=64, cosine, bf16, completion-only loss) |
 | `eval_benchmark.py` | CPU (`report`) / GPU (`generate`) | MAE + Spearman ρ for both meters & overall, gate accuracy, ghost-risk macro-F1, flag F1, Telegram precision/recall |
 | `export_mlx.py` | Verda (merge) + Mac (MLX) | Merge LoRA → `mlx_lm convert -q --q-bits 4` (+ optional GGUF, HF upload) |
+| `run_max_quality.sh` | Verda 4×/8× H100 | One-command max-quality run with trial gate, budget guard and cost ledger (see §2b) |
 
-CPU tests: `uv run pytest tests/test_corpus.py tests/test_training_pipeline.py`.
+CPU tests: `uv run pytest tests/test_corpus.py tests/test_training_pipeline.py tests/test_profiles_scale.py tests/test_max_quality.py`.
 Every script has `--help`; GPU libraries are imported lazily, so `--help` works without them.
 
 ---
@@ -130,6 +131,41 @@ Key design points:
 
 Estimated GPU time: labeling 12k pairs ≈ 2–3 h on 4× H100 (≈ 4–6 h on 2×), 7B LoRA 2 epochs ≈ 1.5–3 h
 on 1× H100, eval generation ≈ 0.3 h, merge ≈ 0.1 h → roughly 6–9 H100-hours.
+
+
+## 2b. Max-quality run (recommended for the €600 Verda budget)
+
+`training/run_max_quality.sh` runs the whole plan on **one** 4× (or 8×) H100 instance:
+
+| Stage | What | Est. GPU-h |
+|---|---|---|
+| `profiles` | 200 synthetic rubrics; 20 reserved as **unseen-rubric** eval set (never trained on) | 0 |
+| `trial` | teacher labels ~200 pairs ×3 samples → prints label noise + examples, then **stops** | ~4 |
+| `label` | ~36k pairs (≈18 rubrics per posting) ×3 samples, averaged/majority-voted (self-consistency) | ~40 |
+| `split` | `doc_id` 90/5/5 + drops noisy train/val labels (`MAX_SCORE_STD`, `MIN_GATE_AGREEMENT`) | 0 |
+| `train7b`, `train14b` | LoRA on Qwen2.5-7B and -14B (1.5 epochs) | ~7 + ~14 |
+| `eval1` | base vs 7B vs 14B on held-out postings **and** unseen rubrics; picks the winner (14B must beat 7B by `MIN_14B_GAIN` MAE points, since it scores ~2× slower on the Mac) | ~4 |
+| `active` | new train-split pairs → 7B/14B disagreement → teacher labels the hardest `ACTIVE_TOP` (4k); aborts if `eval_holdout` changed | ~12 |
+| `retrain` | winner retrained on train + hard pairs | ~14 |
+| `final`, `merge` | final benchmark + model card; merged bf16 model for MLX | ~3 |
+
+Total ≈ 100 GPU-h ≈ **€250–500** depending on the live Verda H100 price (see issue #5).
+
+```bash
+# On the Verda node (repo + corpus_merged.jsonl present)
+pip install -r training/requirements-gpu.txt
+PRICE_EUR_PER_GPU_H=<live price> BUDGET_EUR=550 bash training/run_max_quality.sh   # stops after the trial
+# check runs/maxq/trial.jsonl, then:
+touch runs/maxq/APPROVE_TRIAL && PRICE_EUR_PER_GPU_H=<live price> BUDGET_EUR=550 bash training/run_max_quality.sh
+# run inside tmux; re-running resumes (stage markers in runs/maxq/.done/, labeling resumes by pair_id)
+```
+
+- **Budget guard:** before each stage, spent (`runs/maxq/budget.tsv`, wall-time × all GPUs × price) + the stage estimate
+  must stay ≤ `BUDGET_EUR`, otherwise it stops. The teacher server only lives during labeling stages.
+- **Stop billing:** after `DONE`, rsync the outputs and **delete the instance** in the Verda dashboard.
+- Rehearsed end-to-end on CPU with a mock vLLM server and faked GPU steps (2026-12-06); the real GPU stages are still untested (issue #6).
+- Knobs: `TEACHER`, `SAMPLES`, `PROFILES`, `HOLDOUT_PROFILES`, `PAIRS_PER_DOC`, `MAX_PAIRS`, `EPOCHS`, `ACTIVE_TOP`, `STAGES="eval1 final"` to re-run selected stages.
+- Optional second teacher: label the same pairs with another model and combine with `teacher_label_vllm.py merge-teachers` (keeps only pairs where both agree).
 
 ## 3. Apple MLX export (on the Mac)
 

@@ -99,7 +99,7 @@ def test_profiles_cli_writes_jsonl(tmp_path):
     assert sp.main(["--out", str(out), "--seed", "3", "--count", "5"]) == 0
     assert len(out.read_text().splitlines()) == 5
     with pytest.raises(ValueError):
-        sp.generate_profiles(1, 26)
+        sp.generate_profiles(1, 0)
 
 
 # ------------------------------------------------------------ prompt parity & keys

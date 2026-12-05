@@ -29,8 +29,13 @@ Commands (Verda H100 / any machine):
     # 2. report (CPU): markdown table + Hugging Face model card
     python training/eval_benchmark.py report --holdout run1/eval_holdout.jsonl --train run1/train.jsonl \\
         --base run1/pred_base.jsonl --distilled run1/pred_distilled.jsonl \\
+        [--holdout-unseen run1/eval_unseen_profiles.jsonl --base-unseen ... --distilled-unseen ...] \\
         --out-md run1/benchmark.md --model-card run1/README.md \\
         --base-model Qwen/Qwen2.5-7B-Instruct --repo-id YOUR_HF_USER/nordic-job-scorer-7b-mlx-4bit
+
+    # 3. active learning: rank candidate pairs by disagreement of two models (generate works on cand.jsonl too)
+    python training/eval_benchmark.py disagreement --a run1/cand_a.jsonl --b run1/cand_b.jsonl \\
+        --candidates run1/cand.jsonl --top 3000 --out run1/hard_pairs.jsonl
 """
 
 from __future__ import annotations
@@ -316,24 +321,100 @@ Model weights inherit the license of the base model (`{license_id}`); see the ba
 """
 
 
+def parse_models(values: list[str] | None, names_from: list[tuple[str, Path]] | None = None) -> list[tuple[str, Path]]:
+    """``name=path`` or bare ``path`` entries -> [(name, path)].
+
+    Bare entries are named "Distilled" (single) / file stem (several); with ``names_from`` (the seen-rubric
+    models) a bare entry takes the name at the same position so both tables share columns.
+    """
+    vals = values or []
+    out: list[tuple[str, Path]] = []
+    for i, v in enumerate(vals):
+        if "=" in v and not Path(v).exists():
+            name, path = v.split("=", 1)
+        elif names_from is not None and i < len(names_from):
+            name, path = names_from[i][0], v
+        else:
+            name, path = ("Distilled" if len(vals) == 1 else Path(v).stem), v
+        out.append((name, Path(path)))
+    return out
+
+
 def cmd_report(args) -> int:
     holdout = read_jsonl(args.holdout)
+    unseen = read_jsonl(args.holdout_unseen) if args.holdout_unseen else None
     if args.train:
         try:
             assert_no_leakage(holdout, args.train)
+            if unseen:
+                assert_no_leakage(unseen, args.train)
         except AssertionError as exc:
             print(str(exc), file=sys.stderr)
             return 2
-    cols = {"Teacher (ref)": teacher_metrics(holdout), "Base": metrics_from_files(holdout, args.base),
-            "Distilled": metrics_from_files(holdout, args.distilled)}
+    models = parse_models(args.distilled)
+    cols = {"Teacher (ref)": teacher_metrics(holdout), "Base": metrics_from_files(holdout, args.base)}
+    if models:
+        for name, path in models:
+            cols[name] = metrics_from_files(holdout, path)
+    else:
+        cols["Distilled"] = None
     md = markdown_table(cols)
+    out_json: dict = cols
+    if unseen is not None:
+        unseen_models = {n: pth for n, pth in parse_models(args.distilled_unseen, models)}
+        ucols = {"Teacher (ref)": teacher_metrics(unseen), "Base": metrics_from_files(unseen, args.base_unseen)}
+        for name in (n for n, _ in models) if models else ["Distilled"]:
+            ucols[name] = metrics_from_files(unseen, unseen_models.get(name))
+        for name, pth in unseen_models.items():
+            if name not in ucols:
+                ucols[name] = metrics_from_files(unseen, pth)
+        md = ("### Seen rubrics (held-out postings)\n\n" + md + "\n### Unseen rubrics (held-out postings x held-out profiles)\n\n"
+              + markdown_table(ucols))
+        out_json = {"seen": cols, "unseen": ucols}
     if args.out_md:
         args.out_md.write_text(md, encoding="utf-8")
     if args.out_json:
-        args.out_json.write_text(json.dumps(cols, indent=2, ensure_ascii=False), encoding="utf-8")
+        args.out_json.write_text(json.dumps(out_json, indent=2, ensure_ascii=False), encoding="utf-8")
     if args.model_card:
         args.model_card.write_text(model_card(md, args.base_model, args.repo_id, args.license, len(holdout)), encoding="utf-8")
     print(md)
+    return 0
+
+
+# ----------------------------------------------------- active-learning ranking
+
+def disagreement_score(pa: dict | None, pb: dict | None) -> float:
+    """|d iem| + |d req| + 25*(#gate mismatches) + 25*(ghost mismatch) + 50 if either prediction is invalid."""
+    score = 0.0
+    if pa is None or pb is None:
+        score += 50
+    if pa is not None and pb is not None:
+        score += abs(pa["interest_iem"] - pb["interest_iem"]) + abs(pa["requirements_match"] - pb["requirements_match"])
+        score += 25 * sum(pa[g] != pb[g] for g in GATES)
+        score += 25 * (pa["ghost_risk"] != pb["ghost_risk"])
+    return score
+
+
+def _load_preds(path: Path) -> dict[str, dict | None]:
+    return {r["pair_id"]: parse_prediction(r) for r in read_jsonl(path) if "pair_id" in r}
+
+
+def cmd_disagreement(args) -> int:
+    a, b = _load_preds(args.a), _load_preds(args.b)
+    cands = {r["pair_id"]: r for r in read_jsonl(args.candidates)} if args.candidates else None
+    ids = sorted((set(a) | set(b)) & set(cands) if cands is not None else set(a) | set(b))
+    ranked = sorted(ids, key=lambda i: (-disagreement_score(a.get(i), b.get(i)), i))[: args.top]
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with open(args.out, "w", encoding="utf-8") as fh:
+        for i in ranked:
+            if cands is not None:
+                rec = dict(cands[i])
+            else:
+                doc_id, _, prof = i.rpartition("__")
+                rec = {"pair_id": i, "doc_id": doc_id, "profile_id": prof}
+            rec["disagreement"] = disagreement_score(a.get(i), b.get(i))
+            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    print(f"wrote {len(ranked)} hardest pairs (of {len(ids)} compared) to {args.out}")
     return 0
 
 
@@ -384,7 +465,13 @@ def build_parser() -> argparse.ArgumentParser:
     rp = sub.add_parser("report", help="Compute metrics and write markdown table + model card (CPU).")
     rp.add_argument("--holdout", type=Path, required=True, help="eval_holdout.jsonl (teacher labels).")
     rp.add_argument("--base", type=Path, default=None, help="Predictions JSONL of the untuned base model.")
-    rp.add_argument("--distilled", type=Path, default=None, help="Predictions JSONL of the distilled model.")
+    rp.add_argument("--distilled", action="append", default=None, metavar="[NAME=]PATH",
+                    help="Predictions JSONL of a distilled model; repeatable, optionally named (e.g. 7b=run1/pred_7b.jsonl).")
+    rp.add_argument("--holdout-unseen", type=Path, default=None,
+                    help="eval_unseen_profiles.jsonl (held-out rubrics) -> adds an 'Unseen rubrics' table.")
+    rp.add_argument("--base-unseen", type=Path, default=None, help="Base-model predictions on --holdout-unseen.")
+    rp.add_argument("--distilled-unseen", action="append", default=None, metavar="[NAME=]PATH",
+                    help="Distilled predictions on --holdout-unseen; repeatable; bare paths match --distilled by position.")
     rp.add_argument("--train", type=Path, default=None, help="train.jsonl; abort if any eval doc_id appears in it.")
     rp.add_argument("--out-md", type=Path, default=None, help="Write the Markdown comparison table here.")
     rp.add_argument("--out-json", type=Path, default=None, help="Write raw metrics JSON here.")
@@ -405,6 +492,15 @@ def build_parser() -> argparse.ArgumentParser:
     gp.add_argument("--max-tokens", type=int, default=768)
     gp.add_argument("--limit", type=int, default=None)
     gp.set_defaults(func=cmd_generate)
+
+    dp = sub.add_parser("disagreement", help="Rank pairs by committee disagreement between two prediction files (CPU).")
+    dp.add_argument("--a", type=Path, required=True, help="Predictions JSONL of model A.")
+    dp.add_argument("--b", type=Path, required=True, help="Predictions JSONL of model B.")
+    dp.add_argument("--top", type=int, required=True, help="Number of hardest pairs to keep.")
+    dp.add_argument("--out", type=Path, required=True, help="hard_pairs.jsonl")
+    dp.add_argument("--candidates", type=Path, default=None,
+                    help="cand.jsonl from `teacher_label_vllm.py candidates`; records are copied (messages kept).")
+    dp.set_defaults(func=cmd_disagreement)
     return ap
 
 

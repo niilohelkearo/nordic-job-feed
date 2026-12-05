@@ -43,6 +43,20 @@ def _days_until(iso_date: str | None, today: date) -> int | None:
         return None
 
 
+def _meter_tag(score: float, job: dict) -> str:
+    iem = job.get("interest_iem")
+    req = job.get("requirements_match")
+    if iem is None and isinstance(job.get("scores"), dict):
+        s = job["scores"]
+        if "career" in s and "behavioral" in s:
+            iem = round(0.67 * s["career"] + 0.33 * s["behavioral"])
+        if "technical" in s and "experience" in s:
+            req = round(0.55 * s["technical"] + 0.45 * s["experience"])
+    if iem is not None and req is not None:
+        return f"[IEM {int(round(iem))} | Req {int(round(req))}]"
+    return f"[{int(round(score))}]"
+
+
 def build_message(
     seen: dict[str, dict],
     new_keys: set[str] | None = None,
@@ -92,7 +106,7 @@ def build_message(
             url = html.escape(job.get("url") or "")
             dl = html.escape(job.get("deadline") or "")
             when = "TODAY" if days_left == 0 else f"{days_left}d left"
-            lines.append(f'• [{int(round(score))}] <b>{company}</b> — <a href="{url}">{title}</a> ({dl}, {when})')
+            lines.append(f'• {_meter_tag(score, job)} <b>{company}</b> — <a href="{url}">{title}</a> ({dl}, {when})')
 
     if new_hits:
         lines.append(f"\n<b>New Matches ({len(new_hits)}):</b>")
@@ -105,7 +119,7 @@ def build_message(
             flag_str = f" | {html.escape(' · '.join(flags[:3]))}" if flags else ""
             dl_str = f" | DL {html.escape(job['deadline'])}" if job.get("deadline") else ""
             lines.append(
-                f'• [{int(round(score))}] <b>{company}</b> — <a href="{url}">{title}</a>'
+                f'• {_meter_tag(score, job)} <b>{company}</b> — <a href="{url}">{title}</a>'
                 f"{(' (' + loc + ')') if loc else ''}{dl_str}{flag_str}"
             )
         if len(new_hits) > 15:

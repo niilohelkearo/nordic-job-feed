@@ -13,9 +13,10 @@ Build the **Phase 2.5 Personal Calibration Toolkit** that lets a user interactiv
 ## Required Tasks
 1. **Interactive Terminal Rating Tool (`calibration/rate_cli.py`):**
    - Loads a pool of real postings (`--pool calibration_pool.json` or directly from `data/latest_jobs.json`), displays 1 posting at a time (title, company, location, URL, cleaned snippet/body preview), and prompts:
-     - Rating: `[1] Dream (90)` / `[2] Strong (78)` / `[3] Stretch (62)` / `[4] Skip (25)` / `[s] skip for now` / `[q] save & quit`
-     - One-line `"Why?"` explanation (captures exact user preference signals like *"love AI startup ops"*, *"too clerical"*, *"SQL gap ok, still ping me"*).
-   - Saves progress incrementally after every single rating to `--out calibration_gold.json` matching `CONTRACT.md` §4 (`user_rating`, `user_score_anchor`, `user_reason`).
+     - **Meter 1 — Interest / IEM relevance (`1–5` → `20/40/60/80/95`):** How interesting/aligned with IEM, strategy, leadership, commercial, or AI work?
+     - **Meter 2 — Requirements match (`1–5` → `20/40/60/80/95`):** How realistically do your current study stage & skills match what they want?
+     - Quick label (`Dream / Strong / Stretch / Skip`) derived or overridden + one-line `"Why?"` explanation.
+   - Saves progress incrementally after every single rating to `--out calibration_gold.json` matching `CONTRACT.md` §4 (`user_interest_iem`, `user_requirements_match`, `user_rating`, `user_score_anchor`, `user_reason`).
    - Includes `--export-boundary-examples` to print a clean Markdown table of the user's sharpest positive and negative examples ready to paste into `compact_rubric.md`.
 2. **Calibration Precision Evaluator (`calibration/evaluate_calibration.py`):**
    - Compares model predictions (`CONTRACT.md` §3 JSON) against human ground-truth ratings (`calibration_gold.json`, `CONTRACT.md` §4).

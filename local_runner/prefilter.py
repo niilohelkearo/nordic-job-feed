@@ -43,6 +43,12 @@ SWEDISH_REQUIRED_BODY_RE = re.compile(
     re.IGNORECASE,
 )
 
+NON_IEM_CAD_RE = re.compile(
+    r"\b(sähkösuunnittel|lvi[\s-]?suunnittel|rakennesuunnittel|sprinklerisuunnittel|"
+    r"sähköasemasuunnittel|talotekniikkasuunnittel|arkkitehtisuunnittel)\b",
+    re.IGNORECASE,
+)
+
 HARD_YEARS_RE = re.compile(
     r"\b(6|7|8|9|10)\+?\s*(years?|vuoden|vuotta)\s+(of\s+)?(experience|työkokemust)",
     re.IGNORECASE,
@@ -60,6 +66,9 @@ def evaluate_prefilter(job: dict, body_text: str | None = None) -> tuple[bool, s
         return False, "language_gate:swedish_posting"
     if body_text and SWEDISH_REQUIRED_BODY_RE.search(body_text):
         return False, "language_gate:swedish_required"
+
+    if NON_IEM_CAD_RE.search(title):
+        return False, "domain_gate:specialized_building_cad"
 
     is_early_career = bool(EARLY_CAREER_RESCUE_RE.search(title))
     if not is_early_career and SENIOR_TITLE_RE.search(title):

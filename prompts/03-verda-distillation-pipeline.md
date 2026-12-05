@@ -22,8 +22,8 @@ Build a reproducible, single-weekend **Verda H100** distillation pipeline (~€6
 4. Fine-tunes a **rubric-conditioned 4B–7B student model** (`Qwen/Qwen2.5-7B-Instruct` or `Qwen/Qwen3-4B`) via LoRA (`peft` + `trl` `SFTTrainer` + `bf16` + FlashAttention-2) on a Verda H100.
 5. Benchmarks **70B Teacher vs. Untuned Base 4B/7B vs. Distilled 4B/7B** on `eval_holdout.jsonl` and generates a clean **Hugging Face Model Card** (`README.md`) with metrics:
    - Valid JSON schema rate (%)
-   - Weighted overall score MAE & Spearman rank correlation (ρ) vs. 70B teacher
-   - Language-gate & location-gate accuracy (%)
+   - Separate MAE & Spearman rank correlation (ρ) for BOTH meters (`interest_iem` and `requirements_match`) plus weighted `overall` vs. 70B teacher
+   - Language-gate, location-gate & schedule-gate accuracy (%)
    - Inline gap-flag F1 (`✓ Clean fit`, `⚠ Tech`, `⚠ 3rd+ yr`, `⚠ Full-time perm`)
    - Telegram threshold (`>= 55`) precision & recall
 6. Merges LoRA weights and exports a ready-to-download **4-bit Apple Silicon MLX** artifact (`mlx_lm.convert --quantize --q-bits 4`) + optional GGUF fallback, sized for an **Apple M4 (16 GB RAM)** (~2.5–4.5 GB).

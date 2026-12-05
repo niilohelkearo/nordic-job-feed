@@ -71,14 +71,17 @@ Produced by `training/teacher_label_vllm.py` (Prompt 03) and `local_runner/mlx_s
 {
   "key": "company_role-slug",
   "status": "scored",
+  "interest_iem": 92,
+  "requirements_match": 84,
   "scores": {
-    "technical": 78,
-    "experience": 70,
-    "behavioral": 85,
-    "career": 92
+    "technical": 82,
+    "experience": 86,
+    "behavioral": 90,
+    "career": 94
   },
   "location_verdict": "PASS",
   "language_verdict": "PASS",
+  "schedule_verdict": "PASS",
   "deadline": "2027-02-14",
   "flags": ["✓ Clean fit", "⚠ Tech: SQL nice-to-have"],
   "strengths": [
@@ -93,14 +96,20 @@ Produced by `training/teacher_label_vllm.py` (Prompt 03) and `local_runner/mlx_s
 }
 ```
 
-### Weighted Overall Score Formula (must match `ai-job-search/tools/rank_state.py`)
+### Dual-Meter & Weighted Overall Score Formula (compatible with `ai-job-search/tools/rank_state.py`)
+Every posting is surfaced to the user on **two explicit meters (`0–100`)**:
+- **`interest_iem`** (`0–100`): How interesting and relevant the role is to the candidate's IEM / business / leadership / target tracks.
+- **`requirements_match`** (`0–100`): How realistically the candidate's current study stage, skills, and experience match what the employer is hiring for.
+
+For compatibility with `rank_state.py`, the 4 sub-scores remain present and determine `overall`:
 ```text
 overall = 0.30 * technical + 0.25 * experience + 0.15 * behavioral + 0.30 * career
 ```
+(If a downstream tool needs to derive the two meters from legacy 4-axis scores: `interest_iem ≈ 0.67 * career + 0.33 * behavioral`, `requirements_match ≈ 0.55 * technical + 0.45 * experience`.)
 - `status`: `"scored" | "expired" | "unreachable"`
-- `location_verdict` / `language_verdict`: `"PASS" | "FAIL" | "FLAG"`
+- `location_verdict` / `language_verdict` / `schedule_verdict`: `"PASS" | "FAIL" | "FLAG"`
 - `flags`: Inline UI/Telegram tags (`"✓ Clean fit"`, `"⚠ Tech: ..."`, `"⚠ 3rd+ yr"`, `"⚠ Master's"`, `"⚠ Exp: ..."`, `"⚠ Full-time perm"`).
-- Telegram morning ping threshold: `overall >= 55` (and `location_verdict != "FAIL"` and `language_verdict != "FAIL"`), plus any open match with `deadline <= 5 days`.
+- Telegram morning ping threshold: `overall >= 55` (and no `"FAIL"` gate), displaying both meters (`[Int 92 | Req 84]`), plus any open match with `deadline <= 5 days`.
 
 ---
 
@@ -120,6 +129,8 @@ Produced by `calibration/rate_cli.py` and consumed by `calibration/evaluate_cali
       "url": "https://...",
       "body_clean": "...",
       "user_rating": "Dream",
+      "user_interest_iem": 92,
+      "user_requirements_match": 85,
       "user_score_anchor": 90,
       "user_reason": "Why the candidate rated this posting this way"
     }
@@ -127,7 +138,7 @@ Produced by `calibration/rate_cli.py` and consumed by `calibration/evaluate_cali
 }
 ```
 
-Rating anchors: `Dream` (`90`), `Strong` (`78`), `Stretch` (`62`), `Skip` (`25`).
+Rating anchors: `Dream` (`90`), `Strong` (`78`), `Stretch` (`62`), `Skip` (`25`), optionally paired with separate `user_interest_iem` (`0–100`) and `user_requirements_match` (`0–100`) ratings.
 
 ---
 

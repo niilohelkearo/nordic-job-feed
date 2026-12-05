@@ -1,0 +1,46 @@
+{
+  "duunitori": [
+    {
+      "tag": "duunitori-trainee",
+      "query": "site:duunitori.fi/tyopaikat/tyo trainee (Helsinki OR Espoo OR Tampere OR Vantaa)"
+    },
+    {
+      "tag": "duunitori-kesatyo",
+      "query": "site:duunitori.fi/tyopaikat/tyo kesätyö 2027 (Helsinki OR Espoo OR Tampere OR Vantaa)"
+    },
+    {
+      "tag": "duunitori-harjoittelu",
+      "query": "site:duunitori.fi/tyopaikat/tyo (harjoittelija OR harjoittelu) (Helsinki OR Espoo OR Tampere OR Vantaa)"
+    },
+    {
+      "tag": "duunitori-analyst",
+      "query": "site:duunitori.fi/tyopaikat/tyo (analyst OR analyytikko) (Helsinki OR Espoo OR Tampere OR Vantaa)"
+    },
+    {
+      "tag": "duunitori-tuta",
+      "query": "site:duunitori.fi/tyopaikat/tyo (tuotantotalous OR \"business development\") (Helsinki OR Espoo OR Tampere OR Vantaa)"
+    },
+    {
+      "tag": "duunitori-intern",
+      "query": "site:duunitori.fi/tyopaikat/tyo intern Helsinki"
+    }
+  ],
+  "weekend": [
+    {
+      "tag": "consulting-boutique",
+      "query": "(\"Reddal\" OR \"August Associates\" OR \"Valor Partners\" OR \"Korkia\" OR \"Nordic Healthcare Group\") (\"Trainee\" OR \"Intern\" OR \"Analyst\") (\"Helsinki\" OR \"Espoo\" OR \"Tampere\")"
+    },
+    {
+      "tag": "consulting-mbb-big4",
+      "query": "(\"BCG\" OR \"Bain\" OR \"McKinsey\" OR \"Deloitte\" OR \"PwC\" OR \"EY\" OR \"KPMG\") (\"Trainee\" OR \"Intern\" OR \"Kesätyö\") (\"Helsinki\" OR \"Espoo\" OR \"Tampere\") 2027"
+    },
+    {
+      "tag": "linkedin-index",
+      "query": "site:linkedin.com/jobs/view (\"Intern\" OR \"Trainee\" OR \"Founder's Associate\" OR \"Analyst\") (\"Helsinki\" OR \"Espoo\" OR \"Tampere\" OR \"Finland\")"
+    },
+    {
+      "tag": "atalent-oikotie",
+      "query": "(site:atalent.fi OR site:tyopaikat.oikotie.fi) (\"trainee\" OR \"kesätyö\" OR \"analyst\" OR \"tuotantotalous\") (Helsinki OR Espoo OR Tampere)"
+    }
+  ]
+}

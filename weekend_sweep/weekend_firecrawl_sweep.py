@@ -32,6 +32,7 @@ from scrapers.models import clean_ws  # noqa: E402
 
 SCRAPE_STATE = ROOT / "tools" / "scrape_state.py"
 DEFAULT_OUT = ROOT / "data" / "weekend_jobs.json"
+DEFAULT_QUERIES_FILE = Path(__file__).resolve().parent / "queries.json"
 CONTRACT_KEYS = (
     "title",
     "company",
@@ -183,10 +184,24 @@ def parse_duunitori_hit(hit: dict, today: date | None = None) -> dict | None:
     }
 
 
-def sweep_duunitori(limit: int, tbs: str | None) -> list[dict]:
+def load_queries(path: Path = DEFAULT_QUERIES_FILE) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """Load (duunitori_queries, weekend_queries) from JSON, falling back to built-ins."""
+    if not path.is_file():
+        return list(DUUNITORI_QUERIES), list(WEEKEND_QUERIES)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    duuni = [(item["tag"], item["query"]) for item in data.get("duunitori", [])]
+    wknd = [(item["tag"], item["query"]) for item in data.get("weekend", [])]
+    return (duuni or list(DUUNITORI_QUERIES)), (wknd or list(WEEKEND_QUERIES))
+
+
+def sweep_duunitori(
+    limit: int,
+    tbs: str | None,
+    queries: list[tuple[str, str]] | None = None,
+) -> list[dict]:
     rows: list[dict] = []
     seen: set[str] = set()
-    for tag, q in DUUNITORI_QUERIES:
+    for tag, q in (queries or DUUNITORI_QUERIES):
         hits = run_firecrawl_search(q, limit=limit, tbs=tbs, highlights=False)
         kept = 0
         for h in hits:
@@ -212,29 +227,45 @@ def _write_feed(path: Path, rows: list[dict]) -> None:
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Weekend Firecrawl sweep for niche consulting, LinkedIn index & Duunitori.")
     ap.add_argument("--limit", type=int, default=8, help="Hits per query")
     ap.add_argument("--only", choices=("all", "weekend", "duunitori"), default="all", help="Which query groups to run")
     ap.add_argument("--tbs", default="qdr:m", help="Search recency filter for Duunitori queries ('' to disable)")
+    ap.add_argument("--queries-file", type=Path, default=DEFAULT_QUERIES_FILE, help="JSON query config path")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="Write CONTRACT.md §1 feed JSON here")
     ap.add_argument("--store", action="store_true", help="Write deduplicated hits to seen_jobs.json")
-    args = ap.parse_args()
+    ap.add_argument("--dry-run", action="store_true", help="Print firecrawl search commands without executing")
+    args = ap.parse_args(argv)
+
+    duuni_queries, wknd_queries = load_queries(args.queries_file)
+    if args.dry_run:
+        if args.only in ("all", "duunitori"):
+            for tag, q in duuni_queries:
+                print(f"[DRY-RUN] {tag:22s}: firecrawl search {q!r} --limit {max(args.limit, 10)} --no-highlights")
+        if args.only in ("all", "weekend"):
+            for tag, q in wknd_queries:
+                print(f"[DRY-RUN] {tag:22s}: firecrawl search {q!r} --limit {args.limit}")
+        return 0
 
     today = date.today().isoformat()
     candidates: list[dict] = []
+    seen_urls: set[str] = set()
     if args.only in ("all", "duunitori"):
-        for row in sweep_duunitori(limit=max(args.limit, 10), tbs=args.tbs or None):
+        for row in sweep_duunitori(limit=max(args.limit, 10), tbs=args.tbs or None, queries=duuni_queries):
+            seen_urls.add(row["url"].rstrip("/").lower())
             candidates.append({**row, "first_seen": today, "fit": "medium", "status": "new"})
-    weekend_queries = WEEKEND_QUERIES if args.only in ("all", "weekend") else []
+    weekend_queries = wknd_queries if args.only in ("all", "weekend") else []
     for tag, q in weekend_queries:
         hits = run_firecrawl_search(q, limit=args.limit)
         print(f"{tag:22s} -> {len(hits)} web hits")
         for h in hits:
             url = (h.get("url") or "").strip()
             title = (h.get("title") or "").strip()
-            if not url or not title:
+            norm_url = url.rstrip("/").lower()
+            if not url or not title or norm_url in seen_urls:
                 continue
+            seen_urls.add(norm_url)
             candidates.append(
                 {
                     "title": title[:160],

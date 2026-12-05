@@ -145,3 +145,33 @@ def test_site_name_suffix_is_not_a_company():
     )
     assert row["title"] == "Raideliikenteen sähkösuunnittelun harjoittelija"
     assert row["company"] is None
+
+
+def test_load_queries_reads_default_json():
+    duuni, wknd = sweep.load_queries()
+    assert len(duuni) >= 4 and len(wknd) >= 3
+    assert all(isinstance(t, str) and isinstance(q, str) for t, q in duuni + wknd)
+
+
+def test_dry_run_exits_zero_without_running_firecrawl(monkeypatch, capsys):
+    monkeypatch.setattr(sweep, "run_firecrawl_search", lambda *a, **kw: (_ for _ in ()).throw(AssertionError("should not run")))
+    assert sweep.main(["--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "[DRY-RUN]" in out
+
+
+def test_weekend_dedupes_urls_and_writes_feed(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        sweep,
+        "run_firecrawl_search",
+        lambda q, **kw: [
+            {"url": "https://example.fi/jobs/1", "title": "Strategy Intern", "description": "Helsinki"},
+            {"url": "https://example.fi/jobs/1/", "title": "Strategy Intern", "description": "Duplicate trailing slash"},
+        ],
+    )
+    monkeypatch.setattr(sweep, "SCRAPE_STATE", tmp_path / "missing_scrape_state.py")
+    out_file = tmp_path / "weekend.json"
+    assert sweep.main(["--only", "weekend", "--out", str(out_file)]) == 0
+    data = json.loads(out_file.read_text(encoding="utf-8"))
+    assert data["total_results"] == 1
+

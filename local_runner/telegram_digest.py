@@ -11,6 +11,7 @@ import argparse
 import html
 import json
 import os
+import re
 import sys
 import urllib.request
 from datetime import date, datetime
@@ -19,6 +20,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 STATE = ROOT / "job_scraper" / "seen_jobs.json"
 ENV_LOCAL = ROOT / ".env.local"
+
+PARTTIME_RE = re.compile(
+    r"\b(part[i]?[- ]?time|osa[- ]?aika\w*|tuntityö\w*|working\s+student"
+    r"|\d{1,2}\s*[-–]\s*\d{1,2}\s*h\s*/\s*(?:wk|week|vko|viikko))\b",
+    re.IGNORECASE,
+)
+SUMMER_RE = re.compile(
+    r"\b(kesätyö\w*|kesäharjoittel\w*|kesäksi|sommarjobb\w*"
+    r"|summer\s*(?:202\d|trainee\w*|intern\w*|job\w*|work\w*|role\w*|analyst\w*|associate\w*|employ\w*)"
+    r"|summer\b)",
+    re.IGNORECASE,
+)
+TRAINEE_RE = re.compile(r"\b(trainee\w*|intern|internship|harjoittel\w*|oppisopimus\w*|graduate)\b", re.IGNORECASE)
 
 
 def load_env_local(path: Path = ENV_LOCAL) -> dict[str, str]:
@@ -43,46 +57,26 @@ def _days_until(iso_date: str | None, today: date) -> int | None:
         return None
 
 
-def _format_job_line(score: float, job: dict) -> str:
-    title = html.escape(job.get("title") or "Untitled")
-    company = html.escape(job.get("company") or "Unknown")
-    loc = html.escape(job.get("location") or "")
-    url = html.escape(job.get("url") or "")
-    flags = list(job.get("flags") or [])
-    ghost = (job.get("ghost_risk") or "low").lower()
-    if ghost in ("medium", "high"):
-        gsig = ", ".join((job.get("ghost_signals") or [])[:2])
-        flags.append(f"⚠ Ghost: {ghost}" + (f" ({gsig})" if gsig else ""))
-    flag_str = f" | {html.escape(' · '.join(flags[:4]))}" if flags else ""
-    dl_str = f" | DL {html.escape(job['deadline'])}" if job.get("deadline") else ""
-    return (
-        f'• {_meter_tag(score, job)} <b>{company}</b> — <a href="{url}">{title}</a>'
-        f"{(' (' + loc + ')') if loc else ''}{dl_str}{flag_str}"
-    )
+def classify_job_type(job: dict) -> tuple[str, str, str]:
+    """Return ``(bucket_key, emoji, badge_label)`` with bucket in ``summer|parttime|other``."""
+    head = f"{job.get('title') or ''} {job.get('employment_type') or ''}"
+    if PARTTIME_RE.search(head):
+        return "parttime", "🕒", "PART-TIME"
+    if SUMMER_RE.search(head):
+        return "summer", "☀️", "SUMMER JOB"
+
+    body_hint = f"{job.get('description_snippet') or ''} {job.get('body') or ''} {job.get('digest') or ''}"[:800]
+    if PARTTIME_RE.search(body_hint) and not SUMMER_RE.search(body_hint):
+        return "parttime", "🕒", "PART-TIME"
+    if SUMMER_RE.search(body_hint):
+        return "summer", "☀️", "SUMMER JOB"
+
+    if TRAINEE_RE.search(head):
+        return "other", "🎓", "TRAINEE"
+    return "other", "💼", "OTHER"
 
 
-def split_telegram_messages(text: str, limit: int = 4000) -> list[str]:
-    """Split a long HTML digest cleanly on newline boundaries under Telegram's 4096 limit."""
-    if len(text) <= limit:
-        return [text]
-    chunks: list[str] = []
-    cur: list[str] = []
-    cur_len = 0
-    for line in text.splitlines():
-        add_len = len(line) + (1 if cur else 0)
-        if cur and cur_len + add_len > limit:
-            chunks.append("\n".join(cur))
-            cur = [line]
-            cur_len = len(line)
-        else:
-            cur.append(line)
-            cur_len += add_len
-    if cur:
-        chunks.append("\n".join(cur))
-    return chunks
-
-
-def _meter_tag(score: float, job: dict) -> str:
+def _meters(score: float, job: dict) -> tuple[int | None, int | None]:
     iem = job.get("interest_iem")
     req = job.get("requirements_match")
     if iem is None and isinstance(job.get("scores"), dict):
@@ -91,9 +85,140 @@ def _meter_tag(score: float, job: dict) -> str:
             iem = round(0.67 * s["career"] + 0.33 * s["behavioral"])
         if "technical" in s and "experience" in s:
             req = round(0.55 * s["technical"] + 0.45 * s["experience"])
-    if iem is not None and req is not None:
-        return f"[IEM {int(round(iem))} | Req {int(round(req))}]"
-    return f"[{int(round(score))}]"
+    return (
+        int(round(iem)) if iem is not None else None,
+        int(round(req)) if req is not None else None,
+    )
+
+
+def _overall_pill(score: float) -> str:
+    dot = "🟣" if score >= 75 else ("🔵" if score >= 60 else "⚪")
+    return f"{dot} <b>Overall {int(round(score))}</b>"
+
+
+def _meter_pill(label: str, val: int) -> str:
+    dot = "🟢" if val >= 75 else ("🟡" if val >= 55 else "🟠")
+    return f"{dot} <b>{label} {val}</b>"
+
+
+def _ghost_pill(job: dict) -> str:
+    ghost = (job.get("ghost_risk") or "low").lower()
+    if ghost == "high":
+        sig = ", ".join((job.get("ghost_signals") or [])[:2])
+        return f"🔴 <b>Ghost: HIGH</b>" + (f" <i>({html.escape(sig)})</i>" if sig else "")
+    if ghost == "medium":
+        sig = ", ".join((job.get("ghost_signals") or [])[:2])
+        return f"🟠 <b>Ghost: med</b>" + (f" <i>({html.escape(sig)})</i>" if sig else "")
+    return "🟢 <b>Real</b>"
+
+
+def _deadline_pill(deadline: str | None, today: date) -> str:
+    if not deadline:
+        return ""
+    dl = html.escape(deadline)
+    days_left = _days_until(deadline, today)
+    if days_left is not None and days_left <= 3:
+        when = "TODAY" if days_left == 0 else f"{days_left}d"
+        return f" · 🔴 <b>DL {dl} ({when})</b>"
+    if days_left is not None and days_left <= 7:
+        return f" · 🟠 <b>DL {dl} ({days_left}d)</b>"
+    return f" · 🔵 <b>DL {dl}</b>"
+
+
+def _format_job_card(score: float, job: dict, today: date) -> str:
+    _, emoji, badge = classify_job_type(job)
+    title = html.escape(job.get("title") or "Untitled")
+    company = html.escape(job.get("company") or "Unknown")
+    loc = html.escape(job.get("location") or "")
+    url = html.escape(job.get("url") or "")
+
+    line1 = f'{emoji} <b>{badge}</b> · <b>{company}</b> — <a href="{url}">{title}</a>'
+    if loc:
+        line1 += f" ({loc})"
+
+    iem, req = _meters(score, job)
+    pills = [_overall_pill(score)]
+    if iem is not None:
+        pills.append(_meter_pill("IEM", iem))
+    if req is not None:
+        pills.append(_meter_pill("Match", req))
+    pills.append(_ghost_pill(job))
+    line2 = " · ".join(pills) + _deadline_pill(job.get("deadline"), today)
+
+    card_lines = [line1, line2]
+
+    digest = " ".join(str(job.get("digest") or "").split())
+    if digest:
+        if len(digest) > 160:
+            digest = digest[:157].rstrip() + "..."
+        card_lines.append(f"↳ <i>{html.escape(digest)}</i>")
+
+    raw_flags = [str(f).strip() for f in (job.get("flags") or []) if str(f).strip()]
+    had_clean = any("clean fit" in f.lower() for f in raw_flags)
+    watch_flags = [
+        f.lstrip("⚠ ").strip()
+        for f in raw_flags
+        if "clean fit" not in f.lower() and "ghost" not in f.lower()
+    ][:3]
+
+    strengths = [str(s).strip() for s in (job.get("strengths") or []) if str(s).strip()]
+    gaps = [str(g).strip() for g in (job.get("gaps") or []) if str(g).strip()]
+
+    notes: list[str] = []
+    if strengths:
+        notes.append(f"✅ {html.escape(strengths[0])}")
+    elif had_clean:
+        notes.append("✅ Clean fit")
+    if watch_flags:
+        notes.append(f"⚠️ {html.escape(' · '.join(watch_flags))}")
+    elif gaps:
+        notes.append(f"⚠️ {html.escape(gaps[0])}")
+    if notes:
+        card_lines.append(" · ".join(notes))
+
+    return "\n".join(card_lines)
+
+
+def split_telegram_messages(text: str, limit: int = 4000) -> list[str]:
+    """Split a long HTML digest cleanly on card/paragraph boundaries under Telegram's 4096 limit."""
+    if len(text) <= limit:
+        return [text]
+    blocks = text.split("\n\n")
+    chunks: list[str] = []
+    cur: list[str] = []
+    cur_len = 0
+    for block in blocks:
+        if len(block) > limit:
+            if cur:
+                chunks.append("\n\n".join(cur))
+                cur = []
+                cur_len = 0
+            line_cur: list[str] = []
+            line_len = 0
+            for line in block.splitlines():
+                add = len(line) + (1 if line_cur else 0)
+                if line_cur and line_len + add > limit:
+                    chunks.append("\n".join(line_cur))
+                    line_cur = [line]
+                    line_len = len(line)
+                else:
+                    line_cur.append(line)
+                    line_len += add
+            if line_cur:
+                chunks.append("\n".join(line_cur))
+            continue
+
+        add_len = len(block) + (2 if cur else 0)
+        if cur and cur_len + add_len > limit:
+            chunks.append("\n\n".join(cur))
+            cur = [block]
+            cur_len = len(block)
+        else:
+            cur.append(block)
+            cur_len += add_len
+    if cur:
+        chunks.append("\n\n".join(cur))
+    return chunks
 
 
 def build_message(
@@ -117,6 +242,8 @@ def build_message(
             continue
         score = job.get("score")
         if score is None:
+            score = job.get("overall")
+        if score is None:
             fit_map = {"high": 75.0, "medium": 58.0, "low": 35.0}
             score = fit_map.get(job.get("fit", ""), 50.0)
         score = float(score)
@@ -136,41 +263,73 @@ def build_message(
     new_hits.sort(key=lambda x: x[0], reverse=True)
     urgent_hits.sort(key=lambda x: (x[0], -x[1]))
 
-    lines: list[str] = [f"<b>Morning Job Digest — {today.isoformat()}</b>"]
+    counts = {"summer": 0, "parttime": 0, "other": 0}
+    for _, _, job in new_hits:
+        bucket, _, _ = classify_job_type(job)
+        counts[bucket] += 1
+
+    high = [(s, k, j) for s, k, j in new_hits if s >= 70.0]
+    opts = [(s, k, j) for s, k, j in new_hits if s < 70.0]
+
+    header = [f"<b>📬 Morning Job Digest — {today.isoformat()}</b>"]
     if not new_hits and not urgent_hits and not health_warnings:
-        lines.append("No new matches (>= 55) or urgent deadlines today.")
-        return "\n".join(lines)
+        header.append("No new matches (&gt;= 55) or urgent deadlines today.")
+        return "\n".join(header)
+
+    if new_hits:
+        header.append(
+            f"<b>Schedule Mix:</b> ☀️ <b>{counts['summer']} Summer</b> · "
+            f"🕒 <b>{counts['parttime']} Part-Time</b> · "
+            f"🎓 <b>{counts['other']} Trainee/Other</b>"
+        )
+        header.append(
+            f"<b>Tiers:</b> 🔥 <b>{len(high)} High Priority</b> · "
+            f"🎯 <b>{len(opts)} Options &amp; Stretches</b>"
+        )
+
+    sections: list[str] = ["\n".join(header)]
 
     if urgent_hits:
-        lines.append("\n<b>Urgent Deadlines (&lt;= 5 days):</b>")
+        u_lines = ["<b>⏰ Urgent Deadlines (&lt;= 5 days):</b>"]
         for days_left, score, _, job in urgent_hits[:8]:
+            _, emoji, badge = classify_job_type(job)
             title = html.escape(job.get("title") or "Untitled")
             company = html.escape(job.get("company") or "Unknown")
             url = html.escape(job.get("url") or "")
             dl = html.escape(job.get("deadline") or "")
             when = "TODAY" if days_left == 0 else f"{days_left}d left"
-            lines.append(f'• {_meter_tag(score, job)} <b>{company}</b> — <a href="{url}">{title}</a> ({dl}, {when})')
+            iem, req = _meters(score, job)
+            stat = (
+                f"{_overall_pill(score)} · {_meter_pill('IEM', iem)} · {_meter_pill('Match', req)}"
+                if iem is not None and req is not None
+                else _overall_pill(score)
+            )
+            u_lines.append(
+                f'{emoji} <b>{badge}</b> · {stat} · <b>{company}</b> — <a href="{url}">{title}</a> '
+                f'(🔴 <b>{dl}, {when}</b>)'
+            )
+        sections.append("\n".join(u_lines))
 
-    if new_hits:
-        high = [(s, k, j) for s, k, j in new_hits if s >= 70.0]
-        opts = [(s, k, j) for s, k, j in new_hits if s < 70.0]
-        if high:
-            lines.append(f"\n<b>High Priority ({len(high)}):</b>")
-            for score, _, job in high[:12]:
-                lines.append(_format_job_line(score, job))
-        if opts:
-            lines.append(f"\n<b>Options &amp; Stretches ({len(opts)}):</b>")
-            for score, _, job in opts[:12]:
-                lines.append(_format_job_line(score, job))
-        if len(new_hits) > 24:
-            lines.append(f"<i>+{len(new_hits) - 24} more in your local HTML dashboard.</i>")
+    if high:
+        sections.append(f"<b>🔥 High Priority ({len(high)}):</b>")
+        for score, _, job in high[:12]:
+            sections.append(_format_job_card(score, job, today))
+
+    if opts:
+        sections.append(f"<b>🎯 Options &amp; Stretches ({len(opts)}):</b>")
+        for score, _, job in opts[:12]:
+            sections.append(_format_job_card(score, job, today))
+
+    if len(new_hits) > 24:
+        sections.append(f"<i>+{len(new_hits) - 24} more in your local HTML dashboard.</i>")
 
     if health_warnings:
-        lines.append("\n<b>Scraper Health Alerts:</b>")
+        h_lines = ["<b>⚠️ Scraper Health Alerts:</b>"]
         for w in health_warnings[:6]:
-            lines.append(f"• {html.escape(w)}")
+            h_lines.append(f"• {html.escape(w)}")
+        sections.append("\n".join(h_lines))
 
-    return "\n".join(lines)
+    return "\n\n".join(sections)
 
 
 def send_telegram(message: str) -> None:

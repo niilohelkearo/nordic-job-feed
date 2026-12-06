@@ -1,38 +1,36 @@
 name: Nightly Nordic Job Feed
 
-    on:
-      schedule:
-        - cron: "0 4 * * *" # 06:00 EET / 07:00 EEST daily
-      workflow_dispatch:
+on:
+  schedule:
+    - cron: "0 4 * * *" # 06:00 EET / 07:00 EEST daily
+  workflow_dispatch:
 
-    permissions:
-      contents: write
+permissions:
+  contents: write
 
-    jobs:
-      scrape:
-        runs-on: ubuntu-latest
-        steps:
-          - uses: actions/checkout@v4
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
-          - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v5
 
-          - name: Install dependencies
-            run: uv sync
+      - name: Install dependencies
+        run: uv sync
 
-          - name: Offline scraper tests
-            run: uv run pytest tests/test_scrapers.py -q
+      - name: Offline scraper tests
+        run: uv run pytest tests/test_scrapers.py -q
 
-          - name: Run deterministic scrapers
-            run: uv run python scrape_feed.py
+      - name: Run deterministic scrapers
+        run: uv run python scrape_feed.py
 
-          - name: Commit updated feed
-            run: |
-              git config user.name "github-actions[bot]"
-              git config user.email
-              "41898282+github-actions[bot]@users.noreply.github.com"
-              git add data/latest_jobs.json data/history_index.json
-              if ! git diff --cached --quiet; then
-                git commit -m "Update latest_jobs.json ($(date -u
-                +%Y-%m-%d))"
-                git push
-              fi
+      - name: Commit updated feed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/latest_jobs.json data/history_index.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update latest_jobs.json ($(date -u +%Y-%m-%d))"
+            git push
+          fi

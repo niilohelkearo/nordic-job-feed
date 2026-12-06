@@ -542,3 +542,8 @@ def test_patch_qwen3_non_thinking_template():
     assert pf.patch_qwen3_non_thinking_template(tok) is True
     assert "enable_thinking is not defined or enable_thinking is false" in tok.chat_template
     assert pf.patch_qwen3_non_thinking_template(tok) is False
+
+
+def test_extract_json_object_rejects_unclosed_think():
+    with pytest.raises(ValueError, match="truncated inside <think>"):
+        pf.extract_json_object("<think>Reasoning {\"technical\": 75}")

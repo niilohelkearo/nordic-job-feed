@@ -42,6 +42,8 @@ Return ONLY a single valid JSON object with exact keys:
 
 def extract_json_object(raw: str) -> dict:
     cleaned = re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL)
+    if "<think>" in cleaned:
+        raise ValueError(f"Model output truncated inside <think> block: {raw[:200]}")
     m = re.search(r"\{.*\}", cleaned, re.DOTALL)
     if not m:
         raise ValueError(f"Model did not return JSON object: {raw[:200]}")
@@ -118,7 +120,7 @@ def score_batch_mlx(
     model_path: str,
     rubric_text: str,
     adapter_path: str | None = None,
-    max_tokens: int = 512,
+    max_tokens: int = 384,
 ) -> list[dict]:
     try:
         from mlx_lm import generate, load  # type: ignore
@@ -133,7 +135,7 @@ def score_batch_mlx(
     results: list[dict] = []
     t0 = time.monotonic()
 
-    for item in items:
+    for idx, item in enumerate(items, 1):
         user_msg = (
             f"## Candidate Rubric\n{rubric_text}\n\n"
             f"## Job Posting\n"
@@ -148,6 +150,9 @@ def score_batch_mlx(
             {"role": "user", "content": user_msg},
         ]
         prompt = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        tmpl = getattr(tokenizer, "chat_template", "") or ""
+        if ("<think>" in tmpl or "qwen3" in str(model_path).lower()) and not prompt.rstrip().endswith("</think>"):
+            prompt = prompt + "<think>\n\n</think>\n\n"
         parsed = None
         for _attempt in range(2):
             raw_out = generate(model, tokenizer, prompt=prompt, max_tokens=max_tokens, verbose=False)
@@ -158,7 +163,13 @@ def score_batch_mlx(
                 continue
         if parsed is None:
             raise ValueError(f"Failed to parse valid JSON for job key={item.get('key')}")
-        results.append(validate_and_normalize_prediction(parsed, item))
+        res = validate_and_normalize_prediction(parsed, item)
+        results.append(res)
+        print(
+            f"  [{idx}/{len(items)}] {res['key']} -> overall={res['overall']} [IEM {res['interest_iem']} | Req {res['requirements_match']}]",
+            file=sys.stderr,
+            flush=True,
+        )
 
     elapsed = max(0.001, time.monotonic() - t0)
     print(f"mlx_scorer: scored {len(results)} jobs in {elapsed:.1f}s ({len(results)/elapsed:.2f} jobs/s)", file=sys.stderr)

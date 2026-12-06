@@ -34,6 +34,54 @@ SUMMER_RE = re.compile(
 )
 TRAINEE_RE = re.compile(r"\b(trainee\w*|intern|internship|harjoittel\w*|oppisopimus\w*|graduate)\b", re.IGNORECASE)
 
+SECTOR_RULES: list[tuple[str, str, str, re.Pattern[str]]] = [
+    (
+        "consulting",
+        "🧭",
+        "Consulting & Strategy",
+        re.compile(
+            r"\b(consult\w*|konsult\w*|advisory|strategy|strategia\w*|mckinsey|bcg|bain|deloitte|pwc|ey|kpmg"
+            r"|reddal|august\s+associates|valor\s+partners|korkia|mandatum|solita|reaktor|futurice|netlight"
+            r"|columbia\s+road|eficode|siili)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "finance",
+        "🏦",
+        "Finance & Insurance",
+        re.compile(
+            r"\b(finance|financial|talous\w*|risk\w*|riskianalyyt\w*|accounting|treasury|revops|audit|banking"
+            r"|insurance|vakuutus\w*|investment|m&a|private\s+equity|venture\s+capital|controller"
+            r"|nordea|ilmarinen|varma|elo|danske|seb|op\s+ryhmä|lähitapiola)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "startup",
+        "🚀",
+        "Startup & Tech",
+        re.compile(
+            r"\b(founder'?s\s+associate|co-?founder|startup|saas|software|product\s+manager|ai\s+engineer"
+            r"|ai\s+specialist|data\s+analyst|wicflow|eetify|wolt|oura|smartly|hoxhunt|iceye|iqm|relex"
+            r"|supercell|housemarque|inven|verda|epassi)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "industry",
+        "🏭",
+        "Industry & Operations",
+        re.compile(
+            r"\b(procurement|hankinta\w*|supply\s+chain|toimitusketju\w*|logistics|logistiikka\w*"
+            r"|production|tuotanto\w*|manufacturing|prosessinhoitaja|energy|energia\w*|factory|tehdas\w*"
+            r"|operations|upm|stora\s+enso|kone|konecranes|neste|kemira|wärtsilä|wartsila|fortum"
+            r"|outokumpu|hiab|vaisala|fingrid|afry|granlund|sitowise|valmet|metsä|abb)\b",
+            re.IGNORECASE,
+        ),
+    ),
+]
+
 
 def load_env_local(path: Path = ENV_LOCAL) -> dict[str, str]:
     env: dict[str, str] = {}
@@ -74,6 +122,19 @@ def classify_job_type(job: dict) -> tuple[str, str, str]:
     if TRAINEE_RE.search(head):
         return "other", "🎓", "TRAINEE"
     return "other", "💼", "OTHER"
+
+
+def classify_sector(job: dict) -> tuple[str, str, str]:
+    """Return ``(sector_key, emoji, sector_label)`` for grouping jobs by domain."""
+    title_co = f"{job.get('title') or ''} {job.get('company') or ''}"
+    for key, emoji, label, pattern in SECTOR_RULES:
+        if pattern.search(title_co):
+            return key, emoji, label
+    body_hint = f"{job.get('digest') or ''} {job.get('description_snippet') or ''}"[:600]
+    for key, emoji, label, pattern in SECTOR_RULES:
+        if pattern.search(body_hint):
+            return key, emoji, label
+    return "other", "💼", "Commercial, Sales & Other"
 
 
 def _meters(score: float, job: dict) -> tuple[int | None, int | None]:
@@ -154,27 +215,17 @@ def _format_job_card(score: float, job: dict, today: date) -> str:
         card_lines.append(f"↳ <i>{html.escape(digest)}</i>")
 
     raw_flags = [str(f).strip() for f in (job.get("flags") or []) if str(f).strip()]
-    had_clean = any("clean fit" in f.lower() for f in raw_flags)
     watch_flags = [
         f.lstrip("⚠ ").strip()
         for f in raw_flags
         if "clean fit" not in f.lower() and "ghost" not in f.lower()
     ][:3]
-
-    strengths = [str(s).strip() for s in (job.get("strengths") or []) if str(s).strip()]
     gaps = [str(g).strip() for g in (job.get("gaps") or []) if str(g).strip()]
 
-    notes: list[str] = []
-    if strengths:
-        notes.append(f"✅ {html.escape(strengths[0])}")
-    elif had_clean:
-        notes.append("✅ Clean fit")
     if watch_flags:
-        notes.append(f"⚠️ {html.escape(' · '.join(watch_flags))}")
+        card_lines.append(f"⚠️ {html.escape(' · '.join(watch_flags))}")
     elif gaps:
-        notes.append(f"⚠️ {html.escape(gaps[0])}")
-    if notes:
-        card_lines.append(" · ".join(notes))
+        card_lines.append(f"⚠️ {html.escape(gaps[0])}")
 
     return "\n".join(card_lines)
 
@@ -263,13 +314,20 @@ def build_message(
     new_hits.sort(key=lambda x: x[0], reverse=True)
     urgent_hits.sort(key=lambda x: (x[0], -x[1]))
 
-    counts = {"summer": 0, "parttime": 0, "other": 0}
-    for _, _, job in new_hits:
+    sched_counts = {"summer": 0, "parttime": 0, "other": 0}
+    grouped: dict[str, tuple[str, str, list[tuple[float, str, dict]]]] = {}
+    for score, key, job in new_hits[:24]:
         bucket, _, _ = classify_job_type(job)
-        counts[bucket] += 1
+        sched_counts[bucket] += 1
+        skey, semoji, slabel = classify_sector(job)
+        if skey not in grouped:
+            grouped[skey] = (semoji, slabel, [])
+        grouped[skey][2].append((score, key, job))
 
-    high = [(s, k, j) for s, k, j in new_hits if s >= 70.0]
-    opts = [(s, k, j) for s, k, j in new_hits if s < 70.0]
+    # Count remaining hits (>24) in schedule mix too
+    for _, _, job in new_hits[24:]:
+        bucket, _, _ = classify_job_type(job)
+        sched_counts[bucket] += 1
 
     header = [f"<b>📬 Morning Job Digest — {today.isoformat()}</b>"]
     if not new_hits and not urgent_hits and not health_warnings:
@@ -278,14 +336,19 @@ def build_message(
 
     if new_hits:
         header.append(
-            f"<b>Schedule Mix:</b> ☀️ <b>{counts['summer']} Summer</b> · "
-            f"🕒 <b>{counts['parttime']} Part-Time</b> · "
-            f"🎓 <b>{counts['other']} Trainee/Other</b>"
+            f"<b>Schedule Mix:</b> ☀️ <b>{sched_counts['summer']} Summer</b> · "
+            f"🕒 <b>{sched_counts['parttime']} Part-Time</b> · "
+            f"🎓 <b>{sched_counts['other']} Trainee/Other</b>"
         )
-        header.append(
-            f"<b>Tiers:</b> 🔥 <b>{len(high)} High Priority</b> · "
-            f"🎯 <b>{len(opts)} Options &amp; Stretches</b>"
+        ordered_sectors = sorted(
+            grouped.items(),
+            key=lambda kv: (-max(x[0] for x in kv[1][2]), -len(kv[1][2])),
         )
+        sec_summary = " · ".join(
+            f"{semoji} <b>{len(items)} {slabel.split(' & ')[0].split(',')[0]}</b>"
+            for _, (semoji, slabel, items) in ordered_sectors
+        )
+        header.append(f"<b>Sectors:</b> {sec_summary}")
 
     sections: list[str] = ["\n".join(header)]
 
@@ -310,18 +373,17 @@ def build_message(
             )
         sections.append("\n".join(u_lines))
 
-    if high:
-        sections.append(f"<b>🔥 High Priority ({len(high)}):</b>")
-        for score, _, job in high[:12]:
-            sections.append(_format_job_card(score, job, today))
-
-    if opts:
-        sections.append(f"<b>🎯 Options &amp; Stretches ({len(opts)}):</b>")
-        for score, _, job in opts[:12]:
-            sections.append(_format_job_card(score, job, today))
-
-    if len(new_hits) > 24:
-        sections.append(f"<i>+{len(new_hits) - 24} more in your local HTML dashboard.</i>")
+    if new_hits:
+        ordered_sectors = sorted(
+            grouped.items(),
+            key=lambda kv: (-max(x[0] for x in kv[1][2]), -len(kv[1][2])),
+        )
+        for _, (semoji, slabel, items) in ordered_sectors:
+            sections.append(f"<b>{semoji} {html.escape(slabel)} ({len(items)})</b>")
+            for score, _, job in items:
+                sections.append(_format_job_card(score, job, today))
+        if len(new_hits) > 24:
+            sections.append(f"<i>+{len(new_hits) - 24} more in your local HTML dashboard.</i>")
 
     if health_warnings:
         h_lines = ["<b>⚠️ Scraper Health Alerts:</b>"]

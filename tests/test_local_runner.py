@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from local_runner.linkedin_alerts import parse_alert_text, resolve_canonical_urls
 from local_runner.mlx_scorer import validate_and_normalize_prediction
 from local_runner.prefilter import evaluate_prefilter
-from local_runner.telegram_digest import build_message, classify_job_type, split_telegram_messages
+from local_runner.telegram_digest import build_message, classify_job_type, classify_sector, split_telegram_messages
 
 
 def test_prefilter_gates_and_rescues():
@@ -113,9 +113,15 @@ def test_telegram_digest_dual_meters_wide_open_and_split():
     assert classify_job_type(seen["a"]) == ("summer", "☀️", "SUMMER JOB")
     assert classify_job_type(seen["b"]) == ("parttime", "🕒", "PART-TIME")
     assert classify_job_type(seen["c"]) == ("other", "🎓", "TRAINEE")
+    assert classify_sector(seen["a"])[0] == "consulting"
+    assert classify_sector(seen["b"])[0] == "startup"
+    assert classify_sector(seen["c"])[0] == "consulting"
 
     msg = build_message(seen, new_keys={"a", "b", "c"})
     assert "<b>Schedule Mix:</b> ☀️ <b>1 Summer</b> · 🕒 <b>1 Part-Time</b> · 🎓 <b>1 Trainee/Other</b>" in msg
+    assert "<b>Sectors:</b>" in msg
+    assert "<b>🧭 Consulting &amp; Strategy (2)</b>" in msg
+    assert "<b>🚀 Startup &amp; Tech (1)</b>" in msg
     assert "☀️ <b>SUMMER JOB</b>" in msg
     assert "🕒 <b>PART-TIME</b>" in msg
     assert "🎓 <b>TRAINEE</b>" in msg
@@ -123,7 +129,7 @@ def test_telegram_digest_dual_meters_wide_open_and_split():
     assert "⚪ <b>Overall 50</b> · 🟠 <b>IEM 45</b> · 🟢 <b>Match 90</b> · 🟠 <b>Ghost: med</b> <i>(open 50 days)</i>" in msg
     assert msg.count("Ghost: med") == 1
     assert "↳ <i>Summer 2027 corporate strategy trainee in Helsinki.</i>" in msg
-    assert "✅ Strong IEM strategy fit" in msg
+    assert "✅" not in msg
     assert "Urgent Deadlines" in msg
 
     long_text = "\n\n".join(f"☀️ <b>SUMMER JOB</b> · Card {i}\n" + ("x" * 180) for i in range(40))

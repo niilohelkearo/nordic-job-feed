@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-07T06:21:10Z",
+  "updated_at": "2026-12-07T14:34:24Z",
   "entries": {
     "hoxhunt::senior product marketing manager": {
       "first_seen_in_feed": "2026-12-06",
@@ -3087,8 +3087,8 @@
     },
     "nordea::senior operation quality specialist (application operations)": {
       "first_seen_in_feed": "2026-12-06",
-      "last_seen_in_feed": "2026-12-06",
-      "days_open": 1,
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 2,
       "repost_count": 0
     },
     "nordea::senior/quantitative risk & ai analyst, credit risk data foundation": {
@@ -4454,6 +4454,360 @@
       "repost_count": 0
     },
     "iqm quantum computers::quantum engineer, calibration & benchmarking": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "supercell::senior data analyst, new games": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "wolt::senior business systems analyst, workday hcm core & reporting": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "wolt::senior technical recruiter": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "iceye::rf test engineer": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "granlund::lvi-suunnittelun harjoittelija, turku": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "granlund::sähkösuunnittelun harjoittelija, turku": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::liikennesuunnittelun harjoittelija": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::kokenut liikennesuunnittelun asiantuntija": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars –harjoittelija - uusiutuva energia ja energiavarastot, rakentaminen": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars trainee, project development & energy analyst": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija kaivosympäristö -tiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars trainee for chemicals & biorefining and mining & metals process engineering team": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars trainee for management consulting with focus on energy or bioindustry sectors": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars trainee for mining and minerals processing": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija tampereen rakennesuunnittelun tiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija silta- ja taitorakennesuunnittelutiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija, kalliorakennus- ja tunnelisuunnittelutiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija rakennesuunnittelutiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija teollisuuden hankintatiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija sähkösuunnitteluun": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija automaatiosuunnitteluun": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija geologia ja kalliomekaniikkatiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija putkisto- ja layoutsuunnittelutiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars trainee for project controls": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija engineering delivery & local sales, south / hvac -tiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija vesihuollon konsultointitiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija mallintamisen tehtäviin, vesihuollon konsultointitiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija putkistosuunnittelutiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::talent acquisition partner": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::key user, document management systems and tools": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija laitossuunnittelun asiantuntijatiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars trainee for process engineering, pulp&paper team": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija pohjavesitiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija data-analytiikkaan/datainsinööriksi projektien toimitustyökalutiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija talonrakentamisen pääkaupunkiseudun rakennesuunnitteluosastoon": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija 3d suunnittelujärjestelmien ylläpitoon ja kehitykseen projektien toimitustyökalutiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija talonrakentamisen rakennesuunnittelutiimeihin, uudis ja korjauspuoli": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija teollisuuden rakennesuunnittelutiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija health & safety and environmental sustainability tiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija lvi-suunnitteluun, special design -tiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija special design tiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija sovelluskehitykseen projektitoimitusten työkalutiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija mechanical & piping - tiimiin": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija: lvia-tekniset kuntoarviot sekä tutkimukset": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija: rakennusten kuntotutkimukset ja haitta-ainetutkimukset": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "afry::afry future stars -harjoittelija/ rakenne- ja kosteustekniset kuntotutkimukset ja rakennusfysiikan asiantuntijatyöt": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "kone::product manager, marine and incline solutions": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "outokumpu::kesätyöhaku tornion tehtaille ja kemin kaivokselle": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "nordea::varainhoidon juristi, vaasa": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "nordea::data engineer with interest in quantitative finance": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "nordea::product manager, risk management data warehouse & risk modelling software": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "nordea::senior solution architect - international corporate branches technology central services": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "nordea::data product owner": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "nordea::lead people expert, executive reward": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "nordea::head of data management, business banking": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "wärtsilä::senior technical expert": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "vaisala::service product manager": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "abb oy::testing quality specialist, abb, vaasa": {
+      "first_seen_in_feed": "2026-12-07",
+      "last_seen_in_feed": "2026-12-07",
+      "days_open": 1,
+      "repost_count": 0
+    },
+    "contria::rakennesuunnittelija (kokkola/vaasa)": {
       "first_seen_in_feed": "2026-12-07",
       "last_seen_in_feed": "2026-12-07",
       "days_open": 1,
